@@ -1,179 +1,219 @@
 ---
 title: "Highlighting cells"
-format:
-  html:
-    minimal: true
-    embed-resources: true
+description: >
+  Point at rows, columns and single cells, or at the values that meet a condition.
 vignette: >
   %\VignetteIndexEntry{Highlighting cells}
-  %\VignetteEngine{quarto::format}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 
 ```{r}
 #| include: false
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5,
-                      dpi = 96, out.width = "100%")
+#| purl: false
+source("_setup.R")
 ```
 
+When you teach with a picture, you often want to point at one part of it. This article
+shows how to fill cells with a colour: whole rows and columns, single cells, or every
+value that meets a condition.
+
 ```{r}
-#| include: false
 library(paintr)
+m <- matrix(c(8, 3, 1, 5, 9, 4), nrow = 2)
 ```
 
-When you draw a structure to teach with it, you almost always want to point at
-one part of it, whether *this* row, *that* column, or the cells that pass a test. Every
-paintr painter takes a `highlight_area` argument for exactly this, and every
-picture in this article is the same drawing twice, once plain and once with a
-patch of colour laid over the cells that matter.
+## Rows and columns
 
-## A highlight is a logical mask
-
-`highlight_area` wants a logical structure the same shape as your data, with
-`TRUE` wherever a cell should light up and `FALSE` everywhere else. Nothing more. Here is a
-small matrix and a mask that turns on its second row by hand.
+Name the rows or the columns that you want, with `highlight_rows` or
+`highlight_columns`.
 
 ```{r}
-m <- matrix(1:12, nrow = 3)
-mask <- matrix(FALSE, nrow = 3, ncol = 4)
-mask[2, ] <- TRUE
-mask
+#| label: fig-rows-columns
+#| fig-cap: "The first row, and the last two columns."
+#| fig-alt: >
+#|   Two pictures of one grid with two rows and three columns. On the left the cells of the
+#|   first row are filled, which hold 8, 1 and 9. On the right the cells of the second and the
+#|   third column are filled, which hold 1, 5, 9 and 4.
+#| fig-height: 1.8
+par(mfrow = c(1, 2))
+paint_matrix(m, highlight_rows = 1)
+paint_matrix(m, highlight_columns = 2:3)
 ```
 
-```{r}
-#| fig-alt: "A 3 by 4 grid of the numbers 1 through 12 with its entire second row shaded, so the
-#|   cells holding 2, 5, 8, and 11 are highlighted while the rest stay plain."
-paint_matrix(m, highlight_area = mask)
-```
+The first line is base R, and puts the two pictures beside each other.
 
-The mask and the data share a shape, so the painter reads them cell for cell.
-You will rarely build one by hand, though, because paintr gives you a small
-family of functions that build the mask for you.
+You can give numbers, names, or `TRUE` and `FALSE` for each of them. Negative numbers fill
+all but those: `highlight_columns = -1` is another way to write the second picture.
 
-## The three builders
+## Single cells
 
-`highlight_data()` is the general builder, and three convenience wrappers cover
-the common cases. Each one returns a mask of the right shape that you hand
-straight to `highlight_area`.
-
-`highlight_rows()` takes a row selection as integer positions, a logical
-vector, or names when the data has them.
+`highlight_locations` takes a matrix with two columns. Each of its rows is one cell to
+fill: the number of the row, then the number of the column.
 
 ```{r}
-#| fig-alt: "The same 3 by 4 grid of 1 through 12 with its first and third rows shaded, highlighting
-#|   the cells 1, 4, 7, 10 and 3, 6, 9, 12 while the middle row stays plain."
-paint_matrix(m, highlight_area = highlight_rows(m, c(1, 3)))
-```
-
-`highlight_columns()` takes a column selection the same way.
-
-```{r}
-#| fig-alt: "The same 3 by 4 grid with its second and third columns shaded, highlighting the cells
-#|   4, 5, 6 and 7, 8, 9."
-paint_matrix(m, highlight_area = highlight_columns(m, 2:3))
-```
-
-`highlight_locations()` reaches individual cells. For a two dimensional
-structure it takes a two column matrix of row/column pairs, one point per row.
-
-```{r}
-#| fig-alt: "The same 3 by 4 grid with three individual cells shaded along a diagonal, the values 1,
-#|   8, and 12 at positions [1, 1], [2, 3], and [3, 4], while every other cell stays plain."
-points <- rbind(
-  c(1, 1),
-  c(2, 3),
-  c(3, 4)
+#| label: fig-locations
+#| fig-cap: "Two cells, each given by its row and its column."
+#| fig-alt: >
+#|   A grid of two rows and three columns. The cells [1, 1], which holds 8, and [2, 3], which
+#|   holds 4, are filled.
+cells <- rbind(
+  c(1, 1), # row 1, column 1
+  c(2, 3)  # row 2, column 3
 )
-paint_matrix(m, highlight_area = highlight_locations(m, points))
+paint_matrix(m, show_indices = "cell", highlight_locations = cells)
 ```
 
-All three are thin wrappers over `highlight_data()`, so you can also ask for
-rows and columns at once and get their union:
+The labels in the filled cells are the same pairs of numbers, `[1, 1]` and `[2, 3]`.
+
+For one cell, write `rbind(c(2, 3))`. Without the `rbind()`, `c(2, 3)` stands for two
+cells, the second and the third when you count down the columns. That is how `m[c(2, 3)]`
+counts them as well.
+
+You can use the three arguments together. A cell is filled when any of them selects it.
+
+## Values that meet a condition
+
+Compare a matrix with a number, and R answers with a `TRUE` or a `FALSE` for every value.
+Such an answer is called a *mask*. Give it to `highlight_area`, and paintr fills the cells
+where it is `TRUE`.
+
+![How a comparison becomes a picture.](../man/figures/diagram-mask.svg){#fig-mask width="100%" fig-alt="Three pictures from top to bottom, with arrows between them. The first is the matrix m, which holds 8, 1 and 9 above 3, 5 and 4. The second is m > 4, with TRUE where the value is larger than 4 and FALSE where it is not. The third is m again, with the cells filled that hold 8, 9 and 5."}
+
+The code for @fig-mask is one line:
 
 ```{r}
-#| fig-alt: "The same 3 by 4 grid with its first row and fourth column both shaded, so the
-#|   highlighted cells form an L: 1, 4, 7, 10 across the top and 10, 11, 12 down the right edge,
-#|   meeting at the corner value 10."
-paint_matrix(m, highlight_area = highlight_data(m, rows = 1, columns = 4))
-```
-
-## A comparison is already a mask
-
-A mask is just a logical the shape of the data, and that is exactly what an R
-comparison hands back. So you can skip the builders entirely and pass a test:
-
-```{r}
-m > 4
-```
-
-```{r}
-#| fig-alt: "The same 3 by 4 grid with every cell greater than 4 shaded, highlighting the values 5
-#|   through 12 while 1, 2, 3, and 4 stay plain; the shaded pattern is exactly the TRUE entries of
-#|   the comparison m > 4."
+#| eval: false
 paint_matrix(m, highlight_area = m > 4)
 ```
 
-The red-and-white grid of `m > 4` and the highlighted picture are the same
-object, the vectorised comparison made visible.
-`which()`, `is.na()`, and friends all produce masks you can drop straight in.
-
-## A different colour
-
-The default highlight is a soft `"lemonchiffon"`. Any R colour works through
-`highlight_color`:
+A mask is an ordinary logical matrix, so you can combine two of them. `&` asks for both,
+`|` for at least one, and `!` turns a mask around.
 
 ```{r}
-#| fig-alt: "The same grid with cells greater than 4 shaded, this time in light pink rather than the
-#|   default pale yellow, showing that any R colour can fill the highlighted cells."
+#| label: fig-combined
+#| fig-cap: "The values that are larger than 4 and odd."
+#| fig-alt: >
+#|   A grid of two rows and three columns. The cells that hold 9 and 5 are filled. The 8 is
+#|   not, because it is even, and neither are 1, 3 and 4, which are too small.
+large <- m > 4
+odd <- m %% 2 == 1
+paint_matrix(m, highlight_area = large & odd)
+```
+
+Functions such as `is.na()` give a mask as well. Two others do not, because their answers
+have lost the shape of the matrix: `which()` gives positions, and `%in%` gives a plain
+vector. Hand the positions to `highlight_locations` instead:
+
+```{r}
+#| label: fig-in
+#| fig-cap: "The cells that hold a 1 or a 9."
+#| fig-alt: "A grid of two rows and three columns. The cells that hold 1 and 9 are filled."
+paint_matrix(m, highlight_locations = which(m %in% c(1, 9)))
+```
+
+## Masks from rows, columns and cells
+
+What if you want the values larger than 4, but only in the first row? The arguments from
+the start of this article cannot be combined with `highlight_area`. There are functions
+with the same names, though, and they give you masks:
+
+```{r}
+highlight_rows(m, 1)
+```
+
+Such a mask can be combined with any other:
+
+```{r}
+#| label: fig-row-and-condition
+#| fig-cap: "The values in the first row that are larger than 4."
+#| fig-alt: >
+#|   A grid of two rows and three columns. In the first row the cells that hold 8 and 9 are
+#|   filled. Nothing is filled in the second row, although it has a 5.
+paint_matrix(m, highlight_area = highlight_rows(m, 1) & m > 4)
+```
+
+`highlight_columns()` and `highlight_locations()` do the same for columns and for single
+cells. `highlight_data()` makes one mask from all three.
+
+## Another colour
+
+The colour comes from the palette, and `highlight_color` changes it. Take a light one,
+because the value is written on top of it.
+
+```{r}
+#| label: fig-colour
+#| fig-cap: "A colour of your own, and the colour of another palette."
+#| fig-alt: >
+#|   Two pictures of the matrix with the values larger than 4 filled. On the left they are
+#|   filled in light pink, on the right in the light yellow of the warm palette.
+#| fig-height: 1.8
+par(mfrow = c(1, 2))
 paint_matrix(m, highlight_area = m > 4, highlight_color = "lightpink")
+paint_matrix(m, highlight_area = m > 4, palette = "warm")
 ```
 
-## Highlighting works on every structure
+`options(paintr.palette = "warm")` changes the palette for every picture that follows.
 
-The invariant is simple. **If a painter can draw a structure,
-`highlight_data()` can mask it.** The builders take the same arguments whatever
-you point them at, and `highlight_columns()` in particular will name a column by
-its name for the structures that have names.
+## The other structures
 
-A data frame column, selected by name:
+Rows, columns, single cells and colours work in the same way for data frames, lists and
+arrays. What a row and a column are depends on the structure:
+
+| Structure          | A row is                           | A column is                    | A cell is given by           |
+|:-------------------|:-----------------------------------|:-------------------------------|:-----------------------------|
+| matrix, data frame | a row                              | a column                       | row, column                  |
+| list               | the same position in every element | an element                     | position, element            |
+| array              | the same row in every slice        | the same column in every slice | a number for every dimension |
+
+A vector has no rows or columns to pick. `paint_vector()` takes a mask, or positions or
+names in `highlight_locations`.
+
+A comparison gives a mask for an array as well, and for a data frame whose columns all hold
+numbers, such as `iris[1:4] > 5`. R cannot compare a list with a number, so point at the
+cells of a list instead.
+
+A column of a data frame, and an element of a list, can be picked by name:
 
 ```{r}
-#| fig-height: 5
-#| fig-alt: "The first six rows of the iris data frame drawn as a table, with the whole Sepal.Width
-#|   column shaded to pick it out by name from among Sepal.Length, Petal.Length, Petal.Width, and
-#|   Species."
-df <- head(iris, 6)
-paint_data_frame(df, highlight_area = highlight_columns(df, "Sepal.Width"))
+#| label: fig-by-name
+#| fig-cap: "A column of a data frame, and an element of a list."
+#| fig-alt: >
+#|   Two pictures. On the left a data frame with the columns name, age and member and three
+#|   rows. The column age is filled, which holds 34, 51 and 28. On the right a list with the
+#|   elements $name, $age and $member, which hold three, two and one values. The element $age
+#|   is filled, which holds 34 and 51.
+#| fig-height: 2.3
+people <- data.frame(
+  name = c("Ann", "Bo", "Cy"),
+  age = c(34, 51, 28),
+  member = c(TRUE, FALSE, TRUE)
+)
+guests <- list(name = c("Ann", "Bo", "Cy"), age = c(34, 51), member = TRUE)
+
+par(mfrow = c(1, 2))
+paint_data_frame(people, highlight_columns = "age")
+paint_list(guests, highlight_columns = "age")
 ```
 
-A list is drawn as its elements side by side, so its elements *are* its columns.
-`highlight_columns()` names one the same way it named a data frame column:
+For a cell of a list, give the position first and the element second. That is the order of
+row and column in the picture, and the reverse of the code that gets the value:
+`rbind(c(1, 2))` fills the cell that holds `guests[[2]][1]`.
+
+In an array it takes one number for each dimension:
 
 ```{r}
-#| fig-alt: "A list drawn as three side-by-side columns headed $counts, $tags, and $ok of
-#|   decreasing length, so the bottom edge is ragged; the $tags column, holding a, b, c, is shaded
-#|   to select it by name just as a data frame column would be."
-l <- list(counts = c(3, 1, 4, 1), tags = c("a", "b", "c"), ok = c(TRUE, FALSE))
-paint_list(l, highlight_area = highlight_columns(l, "tags"))
+#| label: fig-array
+#| fig-cap: "One cell of an array, in row 2, column 3 of slice 2."
+#| fig-alt: >
+#|   Two blocks of two rows and three columns, with the titles , , 1 and , , 2. The last cell of
+#|   the second block, which holds 12, is filled.
+#| fig-height: 2
+cube <- array(1:12, dim = c(2, 3, 2))
+paint_array(cube, highlight_locations = rbind(c(2, 3, 2)))
 ```
 
-Because a data frame is a list whose elements share a length, and a mask is a
-mask, the same call reads the same way across the whole family. See
-`vignette("paintr", package = "paintr")` for the full tour of the five structures.
+`which()` gives the cells in this form when you add `arr.ind = TRUE`, as in
+`which(cube > 11, arr.ind = TRUE)`.
 
-## Base and ggplot2, the same mask
-
-Highlighting is a property of the drawing, not of the backend, so the mask you
-build feeds a base picture and a ggplot2 picture without change. The matrices
-above were base graphics, and here is the identical highlight through `gpaint_*`:
-
-```{r}
-#| fig-alt: "The 3 by 4 grid of 1 through 12 with every cell greater than 4 shaded, drawn through
-#|   the ggplot2 backend; the highlight is identical to the base-graphics version above, since the
-#|   mask is a property of the drawing, not the backend."
-gpaint_matrix(m, highlight_area = m > 4)
-```
-
-The `paint_*` and `gpaint_*` families take the same `highlight_area` and
-`highlight_color` arguments and mean the same thing by them. For how the two
-backends differ underneath, see `vignette("base-vs-ggplot2", package = "paintr")`.
+The `gpaint_*()` functions take the same arguments, and fill the same cells.

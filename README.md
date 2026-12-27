@@ -9,161 +9,113 @@
 [![R-CMD-check](https://github.com/coatless-rpkg/paintr/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/coatless-rpkg/paintr/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
-The goal of `paintr` is to draw different *R* data structures as
-pictures. Each value sits in its own cell, and under each cell `paintr`
-writes **the expression you would type to reach it** – so the drawing
-and the code are the same object. It is built for teaching, where the
-hard part is helping someone *see* the shape of the thing they are
-working with.
+paintr draws R data structures as pictures. Every value gets a box of
+its own, in the place that it has in the data. It is made for teaching
+and for learning: you can see what a matrix, a list or an array looks
+like, and which code gets which part of it.
 
-> [!NOTE]
->
-> A previous version of the package was called `drawr`; however, another
-> package with the same name was published on CRAN. As a result, the
-> package was renamed to `paintr`.
+<img src="man/figures/diagram-read.svg" width="600" alt="A matrix with two rows and three columns, drawn as a grid of cells, with a note on each part. The label beside the first row, [1, ], is code that gets the whole row. The label above the second column, [, 2], gets the whole column. The label in a cell, [2, 2], gets the value. The filled cells are the ones that were highlighted, here row 1. The missing value is red. The digits after the first three are grey."/>
 
 ## Installation
 
-You can install the development version of `paintr` from
-[GitHub](https://github.com/) with:
+Install paintr from CRAN:
+
+``` r
+install.packages("paintr")
+```
+
+Or install the development version from GitHub:
 
 ``` r
 # install.packages("remotes")
 remotes::install_github("coatless-rpkg/paintr")
 ```
 
-## Design
-
-The package takes advantage of base R graphics alongside `ggplot2`.
-Every structure has two painters, under the naming scheme:
-
-- `paint_*()`: base R graphics, drawn straight to the device.
-- `gpaint_*()`: `ggplot2`, returning a ggplot object you can print or
-  save.
-
-`paintr` draws five structures: **vectors**, **matrices**, **data
-frames**, **lists**, and **arrays**.
+## A first picture
 
 ``` r
 library(paintr)
+m <- matrix(c(8, 3, 1, 5, 9, 4), nrow = 2)
+paint_matrix(m)
 ```
 
-## Vectors
+<img src="man/figures/README-base-example-1.png" alt="A grid of two rows and three columns under the title Data Object: m. It holds 8, 1 and 9 above 3, 5 and 4." width="600" />
 
-A vector is a one-dimensional run of values, and that is how it draws.
-Under each cell is the expression you would type to reach it: `[3]` for
-the third value. Give the vector names and the label becomes the named
-accessor, `["mon"]`, because `x["mon"]` is now how you reach that value.
+Ask for labels with `show_indices`, and fill the cells that meet a
+condition with `highlight_area`:
+
+``` r
+paint_matrix(m, show_indices = "cell", highlight_area = m > 4)
+```
+
+<img src="man/figures/README-label-example-1.png" alt="The same grid. Under every value is its label, from [1, 1] to [2, 3], and the cells that hold 8, 9 and 5 are filled." width="600" />
+
+Every label is code. The 9 has the label `[1, 3]`, because `m[1, 3]`
+gets it.
+
+## Five structures
+
+There is a function for vectors, matrices, data frames, lists and
+arrays. Each has a partner that makes the same picture with ggplot2.
+
+| Base graphics | ggplot2 |
+|:---|:---|
+| [`paint_vector()`](https://r-pkg.thecoatlessprofessor.com/paintr/reference/paint-vector.html) | `gpaint_vector()` |
+| [`paint_matrix()`](https://r-pkg.thecoatlessprofessor.com/paintr/reference/paint-matrix.html) | `gpaint_matrix()` |
+| [`paint_data_frame()`](https://r-pkg.thecoatlessprofessor.com/paintr/reference/paint-data-frame.html) | `gpaint_data_frame()` |
+| [`paint_list()`](https://r-pkg.thecoatlessprofessor.com/paintr/reference/paint-list.html) | `gpaint_list()` |
+| [`paint_array()`](https://r-pkg.thecoatlessprofessor.com/paintr/reference/paint-array.html) | `gpaint_array()` |
+
+A **vector** is drawn as a column, or as a row. Its names are code as
+well.
 
 ``` r
 paint_vector(c(mon = 12, tue = 19, wed = 3, thu = 8), layout = "horizontal")
 ```
 
-<img src="man/figures/README-vector-example-1.png" alt="A named numeric vector shown as one horizontal row of four cells holding 12, 19, 3, and 8, with the named accessor label for each day written under its cell: mon, tue, wed, and thu." width="100%" />
+<img src="man/figures/README-vector-example-1.png" alt="One row of four cells that hold 12, 19, 3 and 8. Above the cells are the names, written as code: [mon], [tue], [wed] and [thu], each in quotes." width="600" />
 
-## Matrices
-
-A matrix is a grid, so it draws as one. Take a matrix with a few awkward
-values:
+A **data frame** has the name and the type of every column above it.
 
 ``` r
-mat_3x5 = matrix(
-  c(
-   1, NA,    3,   4,  NaN,
-  NA,  7,    8,  -9,  10,
- -11, 12, -Inf, -14,  NA
- ),
- ncol = 5, byrow = TRUE)
-
-mat_3x5
-#>      [,1] [,2] [,3] [,4] [,5]
-#> [1,]    1   NA    3    4  NaN
-#> [2,]   NA    7    8   -9   10
-#> [3,]  -11   12 -Inf  -14   NA
+cars <- mtcars[c("Fiat 128", "Honda Civic", "Volvo 142E"), 1:5]
+paint_data_frame(cars)
 ```
 
-We can lay out its contents, label the cells with their `[row, column]`
-subscript, or highlight the cells that meet a condition – a comparison
-*is* a highlight mask.
+<img src="man/figures/README-data-frame-example-1.png" alt="A table of three cars and five columns. Above the cells are the column names mpg, cyl, disp, hp and drat, each with its type under it. The names of the cars are on the left." width="600" />
+
+A **list** has a column for every element. The columns can have
+different lengths, which is what makes a list different from a data
+frame.
 
 ``` r
-# Show the cell indices
-paint_matrix(mat_3x5, show_indices = "cell")
+paint_list(list(id = 1:3, tags = c("a", "b"), ok = TRUE))
 ```
 
-<img src="man/figures/README-base-example-1.png" alt="A 3 by 5 matrix shown as a grid of cells holding its values, including NA, NaN, and -Inf, with each cell labeled below by its [row, column] subscript." width="100%" />
+<img src="man/figures/README-list-example-1.png" alt="A list with three columns. $id holds 1, 2 and 3, $tags holds a and b, and $ok holds TRUE only. The columns end at different heights." width="600" />
+
+An **array** is a stack of matrices, and its slices are drawn side by
+side.
 
 ``` r
-# Highlight cells over a specific value
-paint_matrix(mat_3x5, highlight_area = mat_3x5 > 4)
+paint_array(array(1:12, dim = c(2, 3, 2)))
 ```
 
-<img src="man/figures/README-base-example-2.png" alt="The same 3 by 5 matrix grid with the cells whose value exceeds 4 highlighted, using the comparison mat_3x5 greater than 4 as a highlight mask." width="100%" />
-
-The same picture is available with `ggplot2`:
-
-``` r
-gpaint_matrix(mat_3x5,
-             show_indices = c("row", "column"),
-             highlight_area = highlight_columns(mat_3x5, columns = 2:4))
-```
-
-<img src="man/figures/README-ggplot2-example-1.png" alt="A ggplot2 rendering of the same 3 by 5 matrix, with row indices in a left gutter and column indices along the top, and columns 2 through 4 highlighted." width="100%" />
-
-## Data frames
-
-A data frame gets the richest default picture: a header of column names,
-the type of each column beneath it, and a row-name gutter when the row
-names are meaningful. Numbers show three significant figures, with
-trailing digits in grey.
-
-``` r
-paint_data_frame(head(mtcars[, 1:5]))
-```
-
-<img src="man/figures/README-data-frame-example-1.png" alt="The first six rows of the first five columns of mtcars drawn as a data frame: a header of column names, the type of each column beneath it, a row-name gutter, and numeric values shown to three significant figures." width="100%" />
-
-## Lists
-
-A list is the flexible container: its elements can differ in length and
-type, so `paintr` draws each element as a column. A data frame is just a
-list whose elements share a length – break one length and the rectangle
-breaks with it.
-
-``` r
-paint_list(list(id = 1:3, tags = c("a", "b"), ok = c(TRUE, FALSE, NA)))
-```
-
-<img src="man/figures/README-list-example-1.png" alt="A list drawn with each element as its own column: id holding 1, 2, and 3; tags holding the strings a and b; and ok holding TRUE, FALSE, and NA, so the columns differ in length and type." width="100%" />
-
-## Arrays
-
-An array of three or more dimensions is a stack of matrices, and
-`paint_array()` lays that stack out as a row of blocks sharing one font
-size. The label under a cell is its full subscript, a genuine
-n-dimensional index.
-
-``` r
-paint_array(HairEyeColor)
-```
-
-<img src="man/figures/README-array-example-1.png" alt="The HairEyeColor array drawn as a row of matrix blocks sharing one font size, one block per layer of the third dimension, with each cell labeled below by its full n-dimensional subscript." width="100%" />
+<img src="man/figures/README-array-example-1.png" alt="Two blocks of two rows and three columns, with the titles , , 1 and , , 2. The first holds 1 to 6 and the second 7 to 12." width="600" />
 
 ## Learn more
 
-Four vignettes go deeper:
+- [Getting started with
+  paintr](https://r-pkg.thecoatlessprofessor.com/paintr/articles/paintr.html)
+  shows how to read a picture, and what each structure looks like.
+- [Highlighting
+  cells](https://r-pkg.thecoatlessprofessor.com/paintr/articles/highlighting.html)
+  is about pointing at rows, at columns, and at values that meet a
+  condition.
+- [Base graphics and
+  ggplot2](https://r-pkg.thecoatlessprofessor.com/paintr/articles/base-vs-ggplot2.html)
+  helps you choose between the two, and shows how to arrange and save
+  pictures.
 
-- **Getting started with paintr** – the full tour of all five
-  structures.
-- **Highlighting cells** – spotlight rows, columns, and individual
-  cells.
-- **Base graphics and ggplot2** – the `paint_` and `gpaint_` split, and
-  when each backend pays off.
-- **Teaching with paintr** – putting these pictures to work in lessons.
-
-``` r
-browseVignettes("paintr")
-```
-
-Full documentation lives at
-<https://r-pkg.thecoatlessprofessor.com/paintr/>.
+paintr was called drawr until another package with that name came to
+CRAN.

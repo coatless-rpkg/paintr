@@ -1,284 +1,244 @@
 ---
 title: "Getting started with paintr"
-format:
-  html:
-    minimal: true
-    embed-resources: true
+description: >
+  Draw a first picture, learn to read it, and see what each of the five structures
+  looks like.
 vignette: >
   %\VignetteIndexEntry{Getting started with paintr}
-  %\VignetteEngine{quarto::format}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 
 ```{r}
 #| include: false
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5,
-                      dpi = 96, out.width = "100%")
+#| purl: false
+source("_setup.R")
 ```
 
-`paintr` draws R's data structures as teaching diagrams. This guide tours the
-five structures it can draw, the two backends it draws them with, and the
-arguments that shape each picture. Load the package to follow along.
+paintr draws R data structures as pictures. Every value gets a box of its own, in the
+place that it has in the data. This article shows how to read such a picture, how to ask
+for labels, and what each of the five structures looks like.
 
 ```{r}
 library(paintr)
 ```
 
-## What paintr draws
+## A first picture
 
-When you teach R, the hard part is rarely the arithmetic. It is helping someone
-*see* the shape of the thing they are working with, so they picture a vector as a
-row of boxes, a data frame as a stack of columns that happen to line up, and an
-array as a pile of matrices. paintr draws exactly those pictures.
+Give a matrix to `paint_matrix()`:
 
 ```{r}
-#| fig-alt: "A numeric vector of six values, 4, 8, 15, 16, 23, and 42, drawn as a column of cells;
-#|   under each cell is its positional accessor, [1] through [6], the expression you type to reach
-#|   that value."
-paint_vector(c(4, 8, 15, 16, 23, 42))
+#| label: fig-first
+#| fig-cap: "A matrix with two rows and three columns."
+#| fig-alt: >
+#|   A grid of two rows and three columns under the title Data Object: m. The first row holds
+#|   8.5, 20 and 0.25. The second row holds NA in red, 3, and 1235. with its last digit and
+#|   the point in grey.
+m <- matrix(c(8.5, NA, 20, 3, 0.25, 1234.567), nrow = 2)
+paint_matrix(m)
 ```
 
-Every picture is the same idea. Each value sits in its own cell, and under each
-cell paintr writes **the expression you would type to reach it**. The label
-under the third box above is `[3]`, because `x[3]` is how you would pull that
-value out. That is the whole teaching trick: the drawing and the code are the
-same object.
+The title is the code that you gave to the painter. The line below it says how large the
+data is and what class it has. In the grid, every value is where it is in the matrix.
 
-## Two backends: `paint_` and `gpaint_`
+This is what you get without asking for more. One argument adds labels, and another one
+fills some of the cells. @fig-read names each part of the picture that you get then.
 
-Every structure has two painters. The `paint_*()` functions draw in base
-graphics, straight to the device. The `gpaint_*()` functions return a **ggplot
-object**, so you can print it, save it with `ggsave()`, or drop it into a
-patchwork.
+![The same matrix, with labels and with the first row highlighted.](../man/figures/diagram-read.svg){#fig-read width="100%" fig-alt="The matrix from the first picture, with a note on each part. The label beside the first row, [1, ], is code that gets the whole row. The label above the second column, [, 2], gets the whole column. The label in a cell, [2, 2], gets the value. The filled cells are the ones that were highlighted, here row 1. The missing value is red. The digits after the first three are grey."}
+
+Numbers are written with three significant digits. A larger number keeps the digits that
+come after them, in grey, so that you can still see how large it is. A point at the end
+says that the number was rounded: the `1235.` in the picture is 1234.567. Set `sigfig` to
+see more digits.
+
+## Labels are code
+
+Each label is a piece of code. Write the name of the object in front of it, and you have
+the expression that gets what the label belongs to.
+
+![Three labels, and the cells that each of them gets.](../man/figures/diagram-labels.svg){#fig-labels width="100%" fig-alt="Three pictures of the same matrix. In the first, the label [1, ] beside the first row has an outline and the whole row is filled. In the second, the label [, 2] above the second column has an outline and the whole column is filled. In the third, the label [2, 3] in the last cell has an outline and only that cell is filled."}
+
+Here is the matrix from @fig-labels, and what its three labels get:
 
 ```{r}
-#| fig-alt: "The same six values, 4, 8, 15, 16, 23, and 42, drawn as a column of cells with the
-#|   accessors [1] through [6] beneath them, this time rendered as a ggplot object rather than
-#|   base graphics; the picture is identical."
-gpaint_vector(c(4, 8, 15, 16, 23, 42))
+m <- matrix(c(8, 3, 1, 5, 9, 4), nrow = 2)
+m[1, ]
+m[, 2]
+m[2, 3]
 ```
 
-The two draw the same picture, with one difference in the ggplot version. Its
-panel is a single custom grob, not a layer of geoms. That is
-what lets paintr defer text fitting to draw time and paint the grey trailing
-digits you will see below, but it also means `ggplot_build()` sees an empty
-layer, and adding `+ scale_fill_*()` has no effect. Reach for `gpaint_*()` when
-you want a ggplot in your hand, and `paint_*()` otherwise. The rest of this tour
-uses `paint_*()`.
+Ask for labels with `show_indices`:
 
-## Vectors
+| `show_indices` | Labels                              |
+|:---------------|:------------------------------------|
+| `"none"`       | none, unless you ask                |
+| `"row"`        | beside every row, such as `[1, ]`   |
+| `"column"`     | above every column, such as `[, 2]` |
+| `"cell"`       | in every cell, such as `[2, 3]`     |
+| `"all"`        | all three                           |
 
-A vector is a one-dimensional run of values, and that is how it draws.
+To see two of them, name both: `show_indices = c("row", "column")`.
+
+## The five structures
+
+### Vectors
+
+`paint_vector()` draws a vector as one column, or as one row with
+`layout = "horizontal"`. A vector has a single index, so here `show_indices` says where
+to write it: `"inside"` the cell or `"outside"` of it.
 
 ```{r}
-#| fig-alt: "A numeric vector of six values drawn as a column of cells holding -3, 5, NA, Inf, 2,
-#|   and 1; the missing value shows as NA and the infinite value as Inf, and each cell carries its
-#|   positional accessor [1] through [6]."
-paint_vector(c(-3, 5, NA, Inf, 2, 1))
+#| label: fig-vector
+#| fig-cap: "A vector on its side, with the index of every element inside its cell."
+#| fig-alt: >
+#|   One row of four cells that hold 4200, 8150, 6890 and 7020. The last digit of each number
+#|   is grey. The labels [1], [2], [3] and [4] are under the values.
+#| fig-height: 1.7
+steps <- c(4200, 8150, 6890, 7020)
+paint_vector(steps, layout = "horizontal", show_indices = "inside")
 ```
 
-Two options earn their keep here. `layout = "horizontal"` turns the column on
-its side, and `show_indices` writes the position labels `[1] [2] ...` either
-`"inside"` each cell or `"outside"` the row.
+The names of a vector are drawn without asking, and they are code as well. The second cell
+in @fig-names has two labels, and `steps["tue"]` and `steps[2]` get the same value.
 
 ```{r}
-#| fig-alt: "The numbers 1 through 6 drawn as a single horizontal row of cells instead of a column,
-#|   with the positional labels [1] through [6] printed outside the row beneath each cell."
-paint_vector(1:6, layout = "horizontal", show_indices = "outside")
+#| label: fig-names
+#| fig-cap: "The names of a vector beside its cells, and the index of every element inside."
+#| fig-alt: >
+#|   A column of three cells that hold 4200, 8150 and 6890. The names are beside the cells,
+#|   written as ["mon"], ["tue"] and ["wed"]. The labels [1], [2] and [3] are inside them.
+steps <- c(mon = 4200, tue = 8150, wed = 6890)
+paint_vector(steps, show_indices = "inside")
 ```
 
-Give the vector names and it draws each name as the accessor you would type,
-`["mon"]` rather than a bare `mon`, because `x["mon"]` is how you reach the
-value. The through-line holds: the label under every cell is still exactly the
-expression you type. Set `show_names = FALSE` to fall back to `[1] [2]`.
+### Matrices
+
+`paint_matrix()` draws the names of rows and columns too, and uses them in the labels
+inside the cells.
 
 ```{r}
-#| fig-alt: "A named numeric vector of four values, 12, 19, 3, and 8, drawn as a column of cells;
-#|   each cell is labelled with its name as a character accessor, [\"mon\"], [\"tue\"], [\"wed\"],
-#|   and [\"thu\"], the expression you type to reach that value."
-paint_vector(c(mon = 12, tue = 19, wed = 3, thu = 8))
+#| label: fig-dimnames
+#| fig-cap: "The names of a matrix, and labels that use them."
+#| fig-alt: >
+#|   A grid of two rows and two columns. The columns are labelled [, "mpg"] and [, "cyl"], the
+#|   rows ["Mazda", ] and ["Datsun", ]. The cells hold 21, 6, 22.8 and 4, and each has a label
+#|   under its value, from ["Mazda", "mpg"] to ["Datsun", "cyl"].
+#| fig-height: 2
+fuel <- matrix(
+  c(21, 22.8, 6, 4),
+  nrow = 2,
+  dimnames = list(c("Mazda", "Datsun"), c("mpg", "cyl"))
+)
+paint_matrix(fuel, show_indices = "cell")
 ```
 
-## Matrices
+The labels from `show_indices = c("row", "column")` are always numbers. They take the
+place of the names around the cells.
 
-A matrix is a grid, so it draws as one. `paint_matrix()` also handles a 2-D
-array or a 2-D table.
+### Data frames
+
+`paint_data_frame()` puts the name and the type of each column above it. The row names are
+drawn when the data frame has names of its own, as `mtcars` does.
 
 ```{r}
-#| fig-alt: "The numbers 1 through 15 drawn as a 3 by 5 grid of cells filled column by column, so
-#|   the first column reads 1, 2, 3 down and the last reads 13, 14, 15."
-paint_matrix(matrix(1:15, nrow = 3))
+#| label: fig-data-frame
+#| fig-cap: "Three rows and five columns of mtcars."
+#| fig-alt: >
+#|   A table of three cars and five columns. Above the cells are the column names mpg, cyl,
+#|   disp, hp and drat, each with the type <dbl> under it. The names of the cars are on the
+#|   left, written as code: ["Fiat 128", ], ["Honda Civic", ] and ["Volvo 142E", ].
+cars <- mtcars[c("Fiat 128", "Honda Civic", "Volvo 142E"), 1:5]
+paint_data_frame(cars)
 ```
 
-The one option you will reach for most is `show_indices = "cell"`, which labels
-every cell with its `[row, column]` subscript. This is the picture that makes
-`m[2, 4]` finally click.
+The columns are separate variables, so each one is formatted on its own. A very large
+number switches its own column to scientific notation, and no other. In a matrix it
+switches every column, because a matrix is formatted as a whole.
+
+### Lists
+
+`paint_list()` gives every element of a list a column. That makes it easy to see what a
+data frame is: a list whose elements all have the same length.
+
+![Three columns, as a list and as a data frame.](../man/figures/diagram-list.svg){#fig-list width="100%" fig-alt="Two pictures side by side. On the left is a list. Its element name has three values, age has two and member has one, so the columns end at different heights and the space below the shorter ones is empty. On the right is a data frame with the same names. Every column has three values, so every row is full."}
+
+The label of a value in a list has two parts. In `[[3]][2]`, the `[[3]]` gets the third
+element and the `[2]` gets the second value in it.
 
 ```{r}
-#| fig-alt: "The same 3 by 5 grid of the numbers 1 through 15, now with each cell labelled by its
-#|   [row, column] subscript, from [1, 1] in the top-left corner to [3, 5] in the bottom-right."
-paint_matrix(matrix(1:15, nrow = 3), show_indices = "cell")
+#| label: fig-list-cells
+#| fig-cap: "The code that gets each value of a list."
+#| fig-alt: >
+#|   A list with three columns. $day holds 1 to 4, $city holds Oslo and $rain holds TRUE, FALSE
+#|   and NA. Under every value is its label, from [[1]][1] under the first day to [[3]][3]
+#|   under the NA.
+#| fig-height: 3.4
+trip <- list(day = 1:4, city = "Oslo", rain = c(TRUE, FALSE, NA))
+paint_list(trip, show_indices = "cell")
 ```
 
-If the matrix has dimnames, they draw in the margins, and `show_dimnames`
-chooses which by taking a character vector over `"none"`, `"row"`, `"column"`,
-and `"all"`.
+What is inside a nested list is not drawn. Its cell says what it is, such as
+`<list [2]>`. For a long list, `summarise = TRUE` does that for every element.
 
-## Data frames
+### Arrays
 
-A data frame is the workhorse, and it gets the richest default picture, with a
-header row of column names, the type of each column beneath it, and a row-name
-gutter whenever the row names are meaningful.
+An array with three dimensions is a stack of matrices. `paint_array()` takes the slices
+off the stack and puts them side by side.
+
+![An array with two slices, and how it is drawn.](../man/figures/diagram-array.svg){#fig-array width="100%" fig-alt="Two pictures of an array with two rows, three columns and two slices. At the top the slices lie on each other like two cards, the first one in front. At the bottom they are side by side, with the labels , , 1 and , , 2 above them. The value in row 2, column 3 of slice 2 is filled in both."}
+
+The labels have a place for every dimension:
 
 ```{r}
-#| fig-height: 5
-#| fig-alt: "The first six rows of the mtcars data frame drawn as a table: a header row of bare
-#|   column names such as mpg, cyl, and disp, the column type beneath each, and a row-name gutter
-#|   down the left labelling each row as an accessor, [\"Mazda RX4\", ] through [\"Valiant\", ];
-#|   numbers show three significant figures with any trailing digits in grey."
-paint_data_frame(head(mtcars))
+#| label: fig-array-cells
+#| fig-cap: "It takes three numbers to get one value of an array with three dimensions."
+#| fig-alt: >
+#|   Two blocks of two rows and two columns, with the titles , , 1 and , , 2. They hold 1 to 4
+#|   and 5 to 8. Under every value is its label, from [1, 1, 1] to [2, 2, 2].
+#| fig-height: 2.4
+cube <- array(1:8, dim = c(2, 2, 2))
+paint_array(cube, show_indices = "cell")
 ```
 
-Notice the numbers. paintr shows three significant figures by default, and draws
-any trailing insignificant digits in **grey**, so a reader can see the true
-value without being distracted by noise. `mtcars` has real row names, so the
-gutter appears, while a fresh `iris` would not draw one. Toggle the extra rows with
-`show_names`, `show_types`, and `show_rownames`. `paint_df()` is a shorter alias.
+An array with many slices can continue on a second row, with `slices_per_row`.
 
-## Lists
+## Data that is too big
 
-A list is the flexible container, and its elements can have different lengths and
-different types. paintr draws each element as a column.
+Nobody can read a picture of a thousand rows. When there are more rows or columns than the
+painter's limit, the first and the last ones are drawn, and dots stand for the rest.
+
+![A matrix with 12 rows and 8 columns, and what is drawn of it.](../man/figures/diagram-elide.svg){#fig-elide width="100%" fig-alt="On the left is a matrix with 12 rows and 8 columns. The cells in its four corners are filled. On the right is what is drawn of it with max_rows = 5 and max_cols = 5: only the cells from the corners, with a row and a column of dots between them. The note below says 8 more rows, 4 more columns."}
+
+Set the limits with `max_rows` and `max_cols`, or draw everything with `show_all = TRUE`.
+The text then becomes as small as it has to be, and paintr warns you when that is too
+small to read. `paint_size()` tells you how large the picture has to be:
 
 ```{r}
-#| fig-alt: "A list of three elements drawn as three side-by-side columns headed $id, $tags, and
-#|   $ok; id holds 1, 2, 3, tags holds a and b, and ok holds TRUE, FALSE, NA. The tags column is
-#|   one cell shorter, leaving a ragged bottom edge because the elements do not share a length."
-paint_list(list(id = 1:3, tags = c("a", "b"), ok = c(TRUE, FALSE, NA)))
+paint_size(mtcars, show_all = TRUE)
 ```
 
-A data frame is just a list whose elements all share a length. Here is a small
-data frame, and here it is again as a bare list after `as.list()` strips the
-class.
+The size is in inches. Use it for `fig.width` and `fig.height` in a document, or for the
+device that you open yourself.
+
+## The same pictures with ggplot2
+
+Every `paint_*()` function has a partner that starts with `gpaint_`. It takes the same
+arguments and returns a ggplot object.
 
 ```{r}
-#| fig-height: 3
-#| fig-alt: "A small data frame drawn as a table with two columns, x holding 1.5, 2.5, 3.5 and grp
-#|   holding a, b, c, each headed by its bare column name with the column type beneath; the elements
-#|   share a length, so the table is a clean rectangle."
-df <- data.frame(x = c(1.5, 2.5, 3.5), grp = c("a", "b", "c"))
-paint_data_frame(df)
+#| label: fig-ggplot2
+#| fig-cap: "A matrix drawn with ggplot2."
+#| fig-alt: >
+#|   A grid of two rows and three columns that holds 8, 1, 9 and 3, 5, 4, drawn with ggplot2.
+#|   The labels [1, ] and [2, ] are beside the rows, and [, 1], [, 2] and [, 3] are above the
+#|   columns.
+#| eval: !expr requireNamespace("ggplot2", quietly = TRUE)
+gpaint_matrix(m, show_indices = c("row", "column"))
 ```
 
-```{r}
-#| fig-height: 3
-#| fig-alt: "The same data drawn as a bare list after as.list(): two columns headed $x and $grp
-#|   holding the same values 1.5, 2.5, 3.5 and a, b, c. Because the two elements share a length, the
-#|   list draws the same clean rectangle a data frame does."
-paint_list(as.list(df))
-```
+## Where to go next
 
-The two pictures are identical, the same columns and the same clean rectangle.
-The list draws that outline *only because* its elements share a length, and that
-shared length is exactly what makes a list a data frame. Shorten one element and
-the outline breaks with it, the ragged edge marking an object that is no longer a
-data frame.
-
-```{r}
-#| fig-height: 3
-#| fig-alt: "The same list after shortening x to two values, 1.5 and 2.5, while grp keeps three, a,
-#|   b, c; the elements no longer line up, so the outline is gone and the bottom edge is ragged, the
-#|   picture of an object that is no longer a data frame."
-broken <- as.list(df)
-broken$x <- broken$x[1:2]
-paint_list(broken)
-```
-
-The rectangle is a convenience, though, not the truth of the object. A list is a
-bag of independent vectors that happen, here, to line up. Set `gap` and the
-columns move apart to say so, dropping the outline that marked them as a table.
-
-```{r}
-#| fig-alt: "The same equal-length list drawn with gap = 0.5, which pushes the two columns x and grp
-#|   apart into separate boxed vectors with clear space between them and no enclosing outline; the
-#|   values are unchanged, but the picture now reads as two independent columns rather than one table."
-paint_list(as.list(df), gap = 0.5)
-```
-
-The label under each cell is an accessor you can type. `show_indices = "cell"`
-writes the `[[j]][i]` subscript under every value, which settles the
-single-versus-double-bracket question by putting the working expression under the
-number it returns.
-
-```{r}
-#| fig-height: 3
-#| fig-alt: "A list of two elements headed $a and $b, holding 10, 20, 30 and 1.5, 2.5, drawn with
-#|   each cell labelled by its list accessor, double brackets to reach the element then a single
-#|   bracket to pick the value, so [[2]][2] sits under 2.5 and [[1]][1] under 10."
-l <- list(a = c(10, 20, 30), b = c(1.5, 2.5))
-paint_list(l, show_indices = "cell")
-```
-
-Under the `2.5` it prints `l[[2]][2]`, double brackets to reach into the list and
-a single bracket to pick the element.
-
-paintr does not draw nesting, so a list inside a list collapses to a grey
-`<list [2]>` token rather than recursing.
-
-## Arrays
-
-An array of three or more dimensions is a stack of matrices, and `paint_array()`
-lays that stack out as a row of blocks sharing one font size. (A 2-D array is
-just a matrix, and draws like one.)
-
-```{r}
-#| fig-width: 7.7
-#| fig-height: 6.6
-#| fig-alt: "The numbers 1 through 24 drawn as a 2 by 3 by 4 array: four side-by-side blocks, each
-#|   a 2 by 3 matrix slice sharing one font size and titled , , 1 through , , 4. Every cell is
-#|   labelled with its full three-number subscript, from [1, 1, 1] to [2, 3, 4]."
-paint_array(array(1:24, dim = c(2, 3, 4)), show_indices = "cell")
-```
-
-Each block is one slice, and the label under a cell is its full subscript, `[2, 3, 4]`,
-a genuine 3-D index into the array. `show_dimnames` works as it does for a
-matrix, with an added `"slice"` lane. A genuinely huge array elides its middle,
-the same way the other structures do once they pass their size caps.
-
-When a stack has more slices than sit comfortably in one row, `slices_per_row`
-wraps the blocks onto a grid, the same array laid out to stay readable. Each
-block keeps its own slice title, so wrapping only changes the reading order.
-
-```{r}
-#| fig-height: 4.5
-#| fig-alt: "The same 2 by 3 by 4 array, now with slices_per_row = 2, so the four slice blocks are
-#|   laid out in a two-by-two grid instead of a single row. The blocks are titled , , 1 through
-#|   , , 4 in left-to-right, top-to-bottom reading order, and are larger and easier to read than in
-#|   one cramped row."
-paint_array(array(1:24, dim = c(2, 3, 4)), slices_per_row = 2)
-```
-
-## Picking a legible device size
-
-Most defaults fit a normal plot window, but a large structure drawn in full can
-shrink its text below the point where it is readable. `paint_size()` tells you
-the device size that keeps everything legible, in a form you can paste straight
-into a `png()` call or a knitr chunk header.
-
-```{r}
-paint_size(head(mtcars))
-```
-
-The answer is in inches by default. Pass `units = "px"` for a `png()` at a given
-`dpi`. When a picture would be too small, paintr warns and quotes you these exact
-numbers.
-
-## Where next
-
-That is the whole tour, five structures, two backends, one consistent picture.
-From here:
-
-- `vignette("highlighting", package = "paintr")` shows how to spotlight rows,
-  columns, and individual cells to draw the eye where a lesson needs it.
-- `vignette("base-vs-ggplot2", package = "paintr")` digs into the `paint_` and
-  `gpaint_` split and when each backend pays off.
+- `vignette("highlighting", package = "paintr")` shows how to point at rows, columns and
+  single cells.
+- `vignette("base-vs-ggplot2", package = "paintr")` helps you choose between the two kinds
+  of function, and shows how to save what they draw.
