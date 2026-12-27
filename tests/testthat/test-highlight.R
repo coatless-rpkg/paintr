@@ -1,37 +1,19 @@
-# Bug 5 ------------------------------------------------------------------------
-# highlight_data() errored on character and logical vectors (and on data frames)
-# because inherits(letters, "vector") is FALSE, so highlight_data.vector() was
-# never dispatched for an atomic vector and control fell through to .default:
-#
-#   highlight_data(letters)        -> "We currently do not support ... character"
-#   highlight_data(c(TRUE, FALSE)) -> "We currently do not support ... logical"
-#   highlight_data(iris)           -> "We currently do not support ... data.frame"
+# Every kind of data --------------------------------------------------------------
+# `inherits(letters, "vector")` is FALSE, so the kind of data has to be asked for with
+# `is.atomic()` and the like. An S3 method for "vector" would never be used.
 
-test_that("bug 5: highlight_data() no longer errors on character, logical, or data frames", {
+test_that("highlight_data() accepts character and logical vectors, and data frames", {
   expect_no_error(highlight_data(letters))
   expect_no_error(highlight_data(c(TRUE, FALSE)))
   expect_no_error(highlight_data(iris))
 
-  # ...and each one comes back with the right shape rather than the .default stop().
+  # ...and each one comes back with the right shape.
   expect_length(highlight_data(letters), 26L)
   expect_length(highlight_data(c(TRUE, FALSE)), 2L)
   expect_equal(dim(highlight_data(iris)), dim(iris))
 })
 
-test_that("bug 5: the .vector dispatch trap is what made this fail", {
-  # This is the fact the fix is built on: the methods must be fanned out
-  # explicitly because a `vector` method can never be dispatched to.
-  expect_false(inherits(letters, "vector"))
-  expect_false(inherits(c(TRUE, FALSE), "vector"))
-
-  # Every atomic type the painters accept now has its own method.
-  for (cls in c("character", "logical", "complex", "factor", "numeric", "integer",
-                "Date", "POSIXct", "data.frame")) {
-    expect_true(is.function(get(paste0("highlight_data.", cls))), info = cls)
-  }
-})
-
-test_that("bug 5: highlighting a character vector marks the right elements", {
+test_that("highlighting a character vector marks the right elements", {
   out <- highlight_locations(letters, c(2, 4))
 
   expect_type(out, "logical")
@@ -39,7 +21,7 @@ test_that("bug 5: highlighting a character vector marks the right elements", {
   expect_equal(which(out), c(2L, 4L))
 })
 
-test_that("bug 5: highlighting a logical vector marks the right elements", {
+test_that("highlighting a logical vector marks the right elements", {
   out <- highlight_data(c(TRUE, FALSE, TRUE, NA), locations = 3)
 
   expect_type(out, "logical")
@@ -90,7 +72,7 @@ test_that("locations work on every supported 1D structure", {
 
 # Data frames ------------------------------------------------------------------
 
-test_that("highlight_data.data.frame() returns a logical matrix matching dim(df)", {
+test_that("highlight_data() returns a logical matrix matching dim() of a data frame", {
   out <- highlight_data(iris)
 
   expect_true(is.matrix(out))
@@ -317,31 +299,19 @@ test_that("points for a 2D structure must have exactly two columns", {
 test_that("points for a 1D structure must be a vector", {
   expect_error(
     highlight_locations(letters, rbind(c(1, 2))),
-    "points must be a vector"
+    "cells to highlight must be a vector"
   )
 })
 
-# The array bug ----------------------------------------------------------------
-# highlight_data() on a 3D array SILENTLY RETURNED A WRONG MASK. `.class2()` of an
-# atomic array is c("array", "integer", "numeric"), and with no `array` method
-# UseMethod() fell through to .integer -> .vector, which treats the array as a flat
-# vector and drops its `dim`:
+# Arrays -----------------------------------------------------------------------
+# What a painter can draw, highlight_data() can mask. A mask has the shape of the data. An
+# array that is treated as the vector it is stored as gives a wrong one without any error:
 #
 #   highlight_data(array(1:24, c(2, 3, 4)), rows = 1)
-#   -> logical, length 24, dim NULL, exactly ONE TRUE. `rows = 1` marks TWELVE cells.
 #
-# This is the same dispatch trap as inherits(letters, "vector") being FALSE (bug 5),
-# one type over.
-#
-# THE FIX WAS AN HONEST stop(), AND NOW IT IS AN HONEST MASK. The governing
-# invariant has never changed -- IF A PAINTER CAN DRAW IT, highlight_data() CAN MASK
-# IT -- but what a painter can draw has. There was no n-D painter, so an n-D mask
-# was a mask nothing could consume and refusing was right; `paint_array()` draws one
-# now, so refusing would now be the wrong answer. The two halves of the invariant
-# move together, which is the only way they are allowed to move. What must NEVER
-# come back is the silent flattening, and that is what these tests pin.
+# marks twelve cells, one row in each of four slices, and not the first of 24 elements.
 
-test_that("the array bug: a 3D array masks with its SHAPE, never flattened", {
+test_that("a 3D array masks with its SHAPE, never flattened", {
   mask <- highlight_data(array(1:24, c(2, 3, 4)), rows = 1)
 
   # The wrong answer it used to give -- a bare logical of length 24, no `dim`, ONE
@@ -353,7 +323,7 @@ test_that("the array bug: a 3D array masks with its SHAPE, never flattened", {
   expect_false(any(mask[2, , ]))
 })
 
-test_that("the array bug: rank 4 masks, and rank 1 is still refused", {
+test_that("rank 4 masks, and rank 1 is still refused", {
   m4 <- highlight_data(array(1:16, c(2, 2, 2, 2)), rows = 1)
   expect_equal(dim(m4), c(2L, 2L, 2L, 2L))
   expect_equal(sum(m4), 8L)
@@ -362,10 +332,8 @@ test_that("the array bug: rank 4 masks, and rank 1 is still refused", {
   expect_error(highlight_data(array(1:3, 3), rows = 1), "dimension")
 })
 
-test_that("the array bug: a 2D array is UNCHANGED -- it is a matrix and it masks", {
-  # `.class2()` puts `matrix` ahead of `array` for a 2D one, so highlight_data.matrix()
-  # is still dispatched and highlight_data.array() never fires. The mask must be the
-  # matrix mask, exactly.
+test_that("a 2D array masks as the matrix that it is", {
+  # The mask must be the matrix mask, exactly.
   a2 <- array(1:6, c(2, 3))
 
   expect_no_error(highlight_data(a2, rows = 1))
@@ -431,8 +399,7 @@ test_that("the table bug: a 1-D table is refused, and a 4-D one is MASKED", {
   # painter is what changed.
   m <- highlight_data(Titanic, rows = 1)
   expect_equal(dim(m), dim(Titanic))
-  # No dimnames on the mask: the same contract highlight_data.matrix() has always
-  # had, so it is indexed by position.
+  # No dimnames on the mask, just as for a matrix, so it is indexed by position.
   expect_null(dimnames(m))
   expect_true(all(m[1, , , ]))
   expect_equal(sum(m), 8L)
@@ -450,4 +417,91 @@ test_that("unsupported structures still hit the .default error", {
     highlight_data(mean),
     "We currently do not support the data structure of"
   )
+})
+
+# ---------------------------------------------------------------------------
+# whatever paint_vector() draws can be highlighted
+# ---------------------------------------------------------------------------
+
+test_that("every kind of vector that paint_vector() draws has a mask", {
+  drawn <- list(
+    double = c(1.5, 2), integer = 1:2, character = c("a", "b"), logical = c(TRUE, NA),
+    complex = c(1i, 2), raw = as.raw(1:2), factor = factor(c("a", "b")),
+    Date = as.Date("2026-01-01") + 0:1, POSIXct = as.POSIXct("2026-01-01", tz = "UTC") + 0:1,
+    difftime = as.difftime(1:2, units = "mins"), noquote = noquote(c("a", "b")),
+    own_class = structure(1:2, class = "mine")
+  )
+  for (kind in names(drawn)) {
+    x <- drawn[[kind]]
+    expect_true(is_paint_vector(x), info = kind)
+    expect_identical(highlight_data(x, locations = 2), c(FALSE, TRUE), info = kind)
+  }
+})
+
+test_that("a message about a selection reads as a sentence, whatever is selected", {
+  message_of <- function(expr) conditionMessage(tryCatch(expr, error = identity))
+  v <- c(a = 1, b = 2)
+  m <- matrix(1:4, 2, dimnames = list(c("r", "s"), c("x", "y")))
+  said <- c(
+    message_of(highlight_data(unname(v), rows = "a")),
+    message_of(highlight_data(v, rows = "z")),
+    message_of(highlight_data(v, rows = 1i)),
+    message_of(highlight_data(v, rows = NA_real_)),
+    message_of(highlight_data(v, rows = c(-1, 1))),
+    message_of(highlight_data(v, rows = 9)),
+    message_of(highlight_data(m, locations = cbind(9, 1))),
+    message_of(highlight_data(unname(m), locations = cbind("r", "x")))
+  )
+  expect_false(any(grepl("\\b[Aa] element|\\b[Aa]n (row|column|cell)", said)))
+  expect_match(said[[1]], "the data has no element names")
+  expect_match(said[[2]], "Unknown element name: z")
+  expect_match(said[[8]], "the data has no row names")
+})
+
+test_that("a refusal lists the classes of the data apart from each other", {
+  expect_error(highlight_data(as.POSIXlt("2026-01-01", tz = "UTC")), "POSIXlt, POSIXt")
+})
+
+test_that("a class on a matrix, an array or a data frame does not hide what it is", {
+  m <- matrix(1:4, 2, dimnames = list(c("r", "s"), NULL))
+  first_row <- matrix(c(TRUE, FALSE, TRUE, FALSE), 2)
+  drawn <- list(
+    noquote = noquote(m), own_class = structure(m, class = "mine"),
+    difftime = structure(m, class = "difftime", units = "mins"),
+    list_cells = matrix(list(1, "a", TRUE, NULL), 2, dimnames = dimnames(m))
+  )
+  for (kind in names(drawn)) {
+    expect_true(painter_shape("matrix")$accepts(drawn[[kind]]), info = kind)
+    expect_identical(highlight_data(drawn[[kind]], rows = "r"), first_row, info = kind)
+  }
+  cube <- structure(array(1:8, c(2, 2, 2)), class = "mine")
+  expect_identical(highlight_data(cube, rows = 1)[1, , ], matrix(TRUE, 2, 2))
+})
+
+test_that("a point outside the data is reported by the coordinate that is wrong", {
+  m <- matrix(1:12, 3)
+  expect_error(highlight_locations(m, rbind(c(0, 1), c(3, 1))), "but 0 was requested")
+  expect_error(highlight_locations(m, 13), "between 1 and 12, but 13 was requested")
+})
+
+test_that("nothing is still nothing to highlight", {
+  expect_error(highlight_data(NULL), "do not support")
+  expect_error(paint_vector(NULL), "is of a `vector` type")
+})
+
+test_that("a message about single cells fits whichever argument they were given to", {
+  # The painters take them as `highlight_locations`, and the helpers as `locations`.
+  cube <- array(1:12, c(2, 3, 2))
+  grid <- matrix(1:4, 2)
+  wrong <- list(
+    quote(paint_array(cube, highlight_locations = 5)),
+    quote(highlight_locations(cube, 5)),
+    quote(paint_matrix(grid, highlight_locations = cbind(1, 1, 1))),
+    quote(paint_vector(1:3, highlight_locations = cbind(1, 1)))
+  )
+  for (call in wrong) {
+    said <- conditionMessage(tryCatch(eval(call), error = identity))
+    expect_match(said, "cells to highlight must be", info = deparse(call))
+    expect_false(grepl("`locations`", said, fixed = TRUE), info = deparse(call))
+  }
 })

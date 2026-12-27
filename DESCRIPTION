@@ -1,6 +1,6 @@
 Package: paintr
 Title: Create Graphics of 'R' Data Structures
-Version: 0.0.1
+Version: 0.0.1.9000
 Authors@R: c(
              person("James Joseph", "Balamuta",
                     email = "james.balamuta@gmail.com",
@@ -12,8 +12,8 @@ Description: Draws teaching diagrams of the contents of common 'R' data
     structures (vectors, matrices, data frames, lists, and arrays) so their
     shape and values can be read at a glance. Two backends render the same
     picture, with base 'R' graphics through the paint_*() functions and
-    'ggplot2' through the gpaint_*() functions. The label under each cell is
-    the expression you would type to reach that cell, so every diagram doubles
+    'ggplot2' through the gpaint_*() functions. Optional labels show the
+    expression that reaches each row, column, or cell, so a diagram can double
     as a lesson in how to subset and index the object it draws.
 URL: https://github.com/coatless-rpkg/paintr, https://r-pkg.thecoatlessprofessor.com/paintr/
 BugReports: https://github.com/coatless-rpkg/paintr/issues
@@ -32,7 +32,7 @@ Suggests:
     knitr,
     quarto,
     svglite,
-    testthat (>= 3.0.0),
+    testthat (>= 3.1.7),
     withr
 Config/testthat/edition: 3
 VignetteBuilder: quarto

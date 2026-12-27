@@ -9,7 +9,7 @@
 \alias{paint_format.factor}
 \alias{paint_format.list}
 \alias{paint_format.default}
-\title{Format a vector for painting}
+\title{Write values as text}
 \usage{
 paint_format(
   x,
@@ -94,55 +94,46 @@ paint_format(
 \arguments{
 \item{x}{A vector.}
 
-\item{sigfig}{Significant digits to show in black. Must be in \code{1:15}.}
+\item{sigfig}{How many digits of a number are significant, from 1 to 15.}
 
-\item{max_chars}{Strings longer than this are truncated with \code{ellipsis}.}
+\item{max_chars}{Longest string to draw in full, in characters. A longer one is cut off
+and ends in \code{ellipsis}.}
 
-\item{max_dec_width}{Widest fixed-notation token tolerated before the unit
-flips to scientific notation.}
+\item{max_dec_width}{Widest number to write without scientific notation, in characters.}
 
-\item{subtle_digits}{Which digits are returned in the grey \code{insig} span.
-\code{"insignificant"} greys everything past the \code{sigfig}-th significant digit,
-exact or not (so \code{100000} is black \code{100} plus grey \code{000}).
-\code{"rounded"} greys only values whose token actually lost precision (so
-\code{100000} is entirely black, but \code{123456.789} still greys \code{457.}).
-\code{"none"} returns an empty \code{insig} for every value.}
+\item{subtle_digits}{Which digits to draw in grey. \code{"insignificant"} is every digit after
+\code{sigfig}, so \code{100000} has three grey zeros. \code{"rounded"} is the same, but only for numbers
+that are not exact as they are written. \code{"none"} is no digits at all.}
 
-\item{ellipsis}{The truncation marker. Keep it ASCII unless you know your
-device can encode the alternative.}
+\item{ellipsis}{What to put at the end of a string that is cut off. Some devices, such as
+\code{\link[grDevices:pdf]{grDevices::pdf()}}, cannot draw every character here.}
 
 \item{...}{Passed to methods.}
 }
 \value{
-A data frame with one row per element of \code{x} and columns:
+A data frame with one row for each value and these columns, all of them strings:
 \describe{
-\item{\code{sig}}{the black span}
-\item{\code{insig}}{the grey span, \code{""} when nothing is insignificant}
-\item{\code{head}}{the token up to the decimal point}
-\item{\code{tail}}{the decimal point and everything after it}
-\item{\code{ink}}{\code{"black"} for a finite value, \code{"blue"} for \code{Inf}/\code{NaN},
-\code{"red"} for \code{NA}}
-\item{\code{align}}{\code{"decimal"}, \code{"left"} or \code{"right"}}
+\item{\code{sig}, \code{insig}}{The part in full ink and the grey part after it. Together they
+are the text.}
+\item{\code{head}, \code{tail}}{The same text, split at the decimal point.}
+\item{\code{ink}}{The colour: \code{"black"}, \code{"red"} for \code{NA}, \code{"blue"} for \code{Inf} and \code{NaN}, or
+\code{"grey50"} for the description of a list element.}
+\item{\code{align}}{\code{"decimal"}, \code{"left"} or \code{"right"}.}
 }
-with attributes \code{tag} (the type tag) and \code{sci} (did the unit flip to
-scientific notation?).
+The attribute \code{tag} is the short name of the type, such as \verb{<dbl>}, and \code{sci} says
+whether the numbers are in scientific notation.
 }
 \description{
-Turns the values of one formatting unit into the spans a painter draws. A
-formatting unit is a whole matrix or vector, or one column of a data frame;
-\code{paint_format()} is called once per unit, which is exactly why the same value
-looks identical in every cell of a matrix.
+\code{paint_format()} turns the values of a structure into the text that the painters draw.
+It is called for values that belong together: a whole matrix or vector, or one column of
+a data frame. So the same value looks the same in every cell of a matrix.
 }
 \details{
-Numbers are shown at \code{sigfig} significant digits. The digits past the
-\code{sigfig}-th are not discarded -- they are returned separately in \code{insig}, so
-the renderer can draw them in grey. \code{paste0(sig, insig)} is always exactly the
-token that gets drawn.
+A number is written with \code{sigfig} significant digits, and with enough digits to have the
+whole part in full. The ones after \code{sigfig} are drawn in grey. A number that is not
+exact as it is written ends in a decimal point: \code{123456.789} becomes \code{123457.}
 
-The whole unit renders in fixed notation, or the whole unit renders in
-scientific notation. The decision is made on \strong{width}, not magnitude: if the
-widest fixed token would exceed \code{max_dec_width} characters, the unit flips.
-In scientific mode \code{insig} is always \code{""}, because every digit of a
-scientific token, exponent included, is significant.
+All numbers of one call are written in the same notation. If the widest of them needs
+more than \code{max_dec_width} characters, all of them are written in scientific notation.
 }
 \keyword{internal}

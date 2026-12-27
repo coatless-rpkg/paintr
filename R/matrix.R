@@ -1,247 +1,131 @@
-# The matrix painters. Thin: every decision they used to make themselves now
-# belongs to the engine.
-#
-# What died here:
-#
-#   * BUG 1 -- the `ifelse(is.finite(...), ..., "Unknown")` chain. A string is
-#     not finite, not infinite, not NaN and not NA, so it fell off the end of the
-#     chain and every character cell rendered as a red "Unknown". The chain was a
-#     partial function pretending to be total. It is gone; `paint_format()` is
-#     total by construction, because it dispatches on type instead of guessing.
-#   * BUG 2 -- `as.character(value)`, which rendered `1/3` at fifteen digits.
-#   * BUG 3 -- `cex = 1.25`, hard-coded against a 1x1 grid.
-#   * BUG 6 -- the unrestored `par(mar = ...)`. Only `render_base()` touches
-#     `par()` now, and it restores it with `on.exit()`.
-#   * BUG 7 -- the type error said "`vector` type", copy-pasted from
-#     `paint_vector()`. It says `matrix` now.
-
-## Base matrix ----
-
-# The shared body of both matrix painters. It validates, checks the lane and
-# `match.arg` options, resolves the subtitle, builds the highlight mask from either
-# spelling, and calls `painter_prep()`. The ONLY things that stay in the twins are
-# `require_ggplot2()` (gpaint only) and the choice of renderer.
-#
-# It deliberately does NOT touch `graph_title`. That default is a promise over
-# `substitute(data)`, and the promise must be forced in the PAINTER's own frame or
-# every title collapses to "Data Object: data"; keeping it out of here means the
-# trap cannot be sprung one frame down. See `painters.R`.
-matrix_prep <- function(data,
-                        show_indices,
-                        highlight_area,
-                        highlight_color,
-                        graph_subtitle,
-                        sigfig,
-                        subtle_digits,
-                        max_chars,
-                        max_rows,
-                        max_cols,
-                        show_all,
-                        fontsize,
-                        family,
-                        palette,
-                        show_dimnames,
-                        max_name_chars,
-                        highlight_rows = NULL,
-                        highlight_columns = NULL,
-                        highlight_locations = NULL) {
-  if (!is.matrix(data)) {
-    # BUG 7. This said "`vector` type", copy-pasted from paint_vector().
-    stop("Please double-check the data supplied is of a `matrix` type.")
-  }
-  show_indices <- check_show_indices(show_indices)
-  # A lane VECTOR, not `match.arg()`: `dimnames()` is a list with one slot per
-  # axis, so `c("row", "column")` -- and rownames-only -- have to be sayable.
-  show_dimnames <- check_lanes(
-    show_dimnames, c("none", "row", "column", "all"), "show_dimnames"
-  )
-  subtle_digits <- match.arg(subtle_digits, c("insignificant", "rounded", "none"))
-  graph_subtitle <- resolve_subtitle(graph_subtitle, dims_subtitle(data))
-  highlight_area <- resolve_highlight_area(
-    data, highlight_area,
-    rows = highlight_rows, columns = highlight_columns, locations = highlight_locations
-  )
-
-  prep <- painter_prep(
-    data = data,
-    show_indices = show_indices,
-    highlight_area = highlight_area,
-    highlight_color = highlight_color,
-    sigfig = sigfig,
-    subtle_digits = subtle_digits,
-    max_chars = max_chars,
-    max_rows = max_rows,
-    max_cols = max_cols,
-    show_all = show_all,
-    fontsize = fontsize,
-    family = family,
-    palette = palette,
-    show_dimnames = show_dimnames,
-    max_name_chars = max_name_chars
-  )
-
-  list(prep = prep, graph_subtitle = graph_subtitle)
-}
-
-#' Visualize Data Inside of a Matrix
+#' Draw a matrix
 #'
-#' Generate a graph showing the contents of a matrix.
+#' `paint_matrix()` draws a matrix with base graphics, on the current device.
+#' `gpaint_matrix()` draws the same picture as a `ggplot` object.
 #'
-#' `paint_matrix()` draws on the current base graphics device.
-#' `gpaint_matrix()` returns a `ggplot` object.
+#' A matrix holds one type of data, so it is formatted as one block: the same value
+#' looks the same in every cell, and one very large number switches the whole matrix to
+#' scientific notation.
 #'
-#' @param data            An object that has the class of `matrix`.
-#' @param show_indices    Display indices based on location. A character vector,
-#'                        so several kinds of index can be asked for at once.
-#'                        Values are:
-#'                        `"none"`: no indices, `"cell"`: matrix cell indices `[i, j]`,
-#'                        `"row"`: row indices `[i, ]` to the left of the matrix,
-#'                        `"column"`: column indices `[, j]` above the matrix, and
-#'                        `"all"`: row, column, and cell indices together.
-#'                        Default: `"none"`.
+#' A picture is a plot like any other. Put several on a page with `par(mfrow = )` or
+#' [graphics::layout()].
 #'
-#'   Each value switches on its own lane, so `c("row", "column")` draws the row
-#'   *and* the column indices but no cell indices, and `"all"` is the same as
-#'   `c("cell", "row", "column")`. Combining `"none"` with anything else is
-#'   contradictory, and the other values win: `c("none", "row")` draws row
-#'   indices. An unknown value is an error, not a silent no-op.
-#' @param show_dimnames   Which of the matrix's `dimnames()` to draw. A character
-#'                        vector, because `dimnames()` is a *list* with one slot
-#'                        per axis: `"none"`, `"row"`, `"column"`, or `"all"`
-#'                        (the default). `c("row", "column")` is the same as
-#'                        `"all"`, and an axis with no names draws no lane.
-#'
-#'   An index lane the caller asks for **wins** the axis it names: with
-#'   `show_indices = "row"` the row lane draws `[1, ]`, not the row names. To see
-#'   both a name and an accessor, ask for `show_indices = "cell"` -- the cell index
-#'   is drawn *inside* the cell, so it composes with the names rather than
-#'   competing for their lane.
-#' @param max_name_chars  Longest a *column* name may be drawn before it is
-#'                        truncated. Default: `8`. A matrix is one formatting unit,
-#'                        so every column of it is as wide as the widest: a long
-#'                        column name widens every cell in the picture. Row names
-#'                        sit in a gutter of their own, cost the values nothing, and
-#'                        are truncated at `max_chars` instead.
-#' @param highlight_area  Logical matrix the same shape as `data`, marking the
-#'                        cells to fill. A length-one logical is recycled.
-#'                        Default: `NULL`, which highlights nothing.
-#' @param highlight_color Color to use to fill the background of a cell.
-#' @param highlight_rows,highlight_columns,highlight_locations Shorthand for
-#'                        `highlight_area`: instead of building a mask, name the
-#'                        rows, columns, or cell locations to fill and the mask is
-#'                        built for you with [highlight_data()]. So
-#'                        `highlight_rows = 1` is exactly
-#'                        `highlight_area = highlight_rows(data, 1)`, and the object
-#'                        need not be named twice. Give several at once to fill
-#'                        their union. Supplying `highlight_area` together with any
-#'                        of these is an error. Default: `NULL`.
-#' @param graph_title     Title to appear in the upper left hand corner of the graph.
-#' @param graph_subtitle  Subtitle to appear immediately under the graph title.
-#'                        `NULL` (the default) describes the data: its dimensions
-#'                        and its class. `NA` or `""` draws no subtitle; any other
-#'                        string is drawn as given. The default reports the
-#'                        dimensions of the data itself, not of the drawing, so an
-#'                        elided matrix still reports all of its rows.
-#' @param sigfig          Significant digits drawn in black. Digits past the
-#'                        `sigfig`-th are drawn in grey; nothing is discarded.
-#'                        Must be in `1:15`.
-#' @param subtle_digits   Which digits are drawn grey. `"insignificant"` (the
-#'                        default) greys everything past the `sigfig`-th
-#'                        significant digit; `"rounded"` greys only digits the
-#'                        rendering actually lost; `"none"` draws everything black.
-#' @param max_chars       Strings longer than this are truncated with an ellipsis.
-#' @param max_rows,max_cols Elide the middle of the matrix when it has more rows
-#'                        or columns than this. The decision is made on the
-#'                        dimensions alone, with no device consulted, so the same
-#'                        object elides the same way on every device.
-#' @param show_all        Draw every cell, however small the text becomes. Warns
-#'                        when the text falls below the legibility floor.
-#' @param fontsize        Font size in points. `NULL` (the default) fits the text
-#'                        to the device.
-#' @param family          Font family. `"mono"` by default.
-#' @param palette         Colour palette for the drawing. One of `"mint"` (the
-#'                        default), `"slate"`, `"warm"`, or `"classic"` (the
-#'                        original look). Defaults to the `"paintr.palette"`
-#'                        option when unset. A named list of colours is also
-#'                        accepted.
+#' @param data A matrix.
+#' @param show_indices Which index labels to draw: `"none"` (the default), `"row"` for
+#'   `[1, ]` beside each row, `"column"` for `[, 1]` above each column, `"cell"` for
+#'   `[1, 1]` inside each cell, or `"all"` for all three. Ask for several at once with a
+#'   vector, such as `c("row", "column")`. Each label is the expression to type after the
+#'   name of the matrix to reach what it labels. Inside a cell, a row or a column that has a
+#'   name goes by it, as in `["Mazda", "mpg"]`, unless the name is longer than
+#'   `max_name_chars` or is used more than once.
+#' @param show_dimnames Which of the matrix's `dimnames()` to draw: `"all"` (the
+#'   default), `"row"`, `"column"` or `"none"`. An axis without names draws nothing.
+#'   `show_indices = "row"` and `"column"` take the place of the names on that side.
+#' @param max_name_chars Longest a column name may be before it is cut short. Default:
+#'   `8`. Every column of a matrix is as wide as the widest, so one long name widens them
+#'   all. Row names have a margin of their own and are cut short at `max_chars`.
+#' @param highlight_area Which cells to fill: a logical matrix the same shape as `data`,
+#'   from [highlight_data()] or from a comparison such as `data > 5`. A single `TRUE` or
+#'   `FALSE` applies to every cell, and `NA` counts as `FALSE`. `NULL` (the default)
+#'   fills nothing.
+#' @param highlight_color Colour to fill the highlighted cells with. The default, `NULL`,
+#'   is the colour that belongs to the `palette`.
+#' @param highlight_rows,highlight_columns,highlight_locations A shorter way to write
+#'   `highlight_area`: the rows, columns or cells to fill, given as [highlight_data()]
+#'   takes them. `highlight_rows = 1` fills the first row. Used together, they fill every
+#'   cell that any of them selects. They cannot be combined with `highlight_area`.
+#' @param graph_title Title, drawn at the top left. The default names the expression
+#'   that was passed as `data`. `NULL` draws no title.
+#' @param graph_subtitle Subtitle, drawn under the title. `NULL` (the default) describes
+#'   the data: its full size, whatever part of it is drawn, and its class. `NA` or `""`
+#'   draws no subtitle.
+#' @param sigfig Significant digits to draw in full ink, from 1 to 15. Default: `3`. The
+#'   whole part of a number is always complete, and its further digits are grey: `1234` ends
+#'   in a grey `4`. Further decimals are rounded away: `3.14159` is drawn as `3.14`.
+#' @param subtle_digits Which digits to draw in grey: `"insignificant"` (the default) for
+#'   all that come after the first `sigfig`, `"rounded"` for those of numbers that
+#'   had to be rounded, or `"none"`.
+#' @param max_chars Longest a string may be before it is cut short. Default: `12`.
+#' @param max_rows,max_cols Most rows and columns to draw before the middle is left out.
+#'   Defaults: `20` and `15`. A note under the picture says how many are hidden. The
+#'   choice depends on the size of the data alone, so a matrix is cut the same way on
+#'   every device.
+#' @param show_all Draw every cell, however small the text becomes. Default: `FALSE`.
+#' @param fontsize Text size in points. `NULL` (the default) fits the text to the device,
+#'   with a warning when it comes out smaller than 5 points. See [paint_size()] for the
+#'   size of device that a picture needs.
+#' @param family Font family. Default: `"mono"`.
+#' @param palette Colours to draw with: `"mint"`, `"slate"`, `"warm"` or `"classic"`, or a
+#'   named list with a colour for each of `value`, `na`, `special`, `insig`, `label`,
+#'   `label2`, `grid`, `outline`, `bg` and `highlight`. `NULL` (the default) uses
+#'   `getOption("paintr.palette")`, or `"mint"` if that is not set.
 #'
 #' @return
-#' `paint_matrix()` invisibly returns the resolved cell table: a list with the
-#' components `cells`, `fontsize`, `floored`, `u`, `x0`, `y0`, `usr`, `pin`,
-#' `graph_title`, `graph_subtitle`, and -- only when the drawing elides -- `note`.
-#' `graph_title` and `graph_subtitle` are the chrome as it was actually drawn, so
-#' `graph_subtitle` is the resolved default rather than the `NULL` that was passed
-#' in. `note` holds the "# N more rows/columns" string and is present only when the
-#' drawing elides; it is absent otherwise.
+#' `paint_matrix()` returns a description of the picture it drew, invisibly. It is a list
+#' with the table of drawn `cells`, the `fontsize` in points, whether that was `floored`
+#' (smaller than the 5 points that are easy to read), the height of a row `u` and the
+#' corner of the drawing `x0` and `y0` in inches, the device's `usr` and `pin`, and the
+#' `graph_title`, `graph_subtitle` and `note` as they were drawn. There is no `note` when
+#' nothing was left out.
+#'
 #' `gpaint_matrix()` returns a `ggplot` object.
 #'
-#' @section The ggplot object is a shell:
-#' `gpaint_matrix()` returns a real `ggplot` object -- `+ theme()`, `ggsave()`,
-#' `print()` and knitr chunks all work -- but its panel is drawn *entirely* by a
-#' custom grid grob, held in a single `annotation_custom()` over a meaningless
-#' `0..1` coordinate system. There is no `aes()`, no geom and no scale carrying
-#' any meaning, so:
+#' @section How to read a picture:
+#' Every value is where it is in the matrix. A missing value is red. Digits after the first
+#' `sigfig` are grey. The labels are code: with the name of the matrix in front of it,
+#' `[1, ]` gets a row, `[, 2]` gets a column and `[2, 2]` gets a value.
 #'
-#' * `ggplot_build()` sees an empty layer.
-#' * `+ scale_fill_*()`, `+ scale_x_*()` and friends have no effect on the drawing.
-#'   Use `highlight_area` and `highlight_color` to fill cells.
-#' * `+ geom_point()` would draw onto the `0..1` coordinate system, not onto the
-#'   cells.
+#' \if{html}{\figure{diagram-read.svg}{options: width="600" alt="A matrix with two rows and three columns, with a note on each part. The label beside the first row, [1, ], is code that gets the whole row. The label above the second column, [, 2], gets the whole column. The label in a cell, [2, 2], gets the value. The filled cells are the ones that were highlighted, here row 1. The missing value is red. The digits after the first three are grey."}}
 #'
-#' This is not a shortcut around ggplot2. The cell text is fitted to the device at
-#' *draw* time, which no geom can do, because a layer is built long before the
-#' device size is known; and every number is drawn as two spans in two colors,
-#' which `geom_text()` cannot do at all. A custom grob is the only mechanism that
-#' can do either.
+#' \if{html}{\figure{diagram-labels.svg}{options: width="600" alt="Three pictures of the same matrix. In the first, the label [1, ] beside the first row has an outline and the whole row is filled. In the second, the label [, 2] above the second column has an outline and the whole column is filled. In the third, the label [2, 3] in the last cell has an outline and only that cell is filled."}}
 #'
-#' @importFrom graphics rect text mtext par plot.new plot.window
+#' @section Data that is too big:
+#' When there are more rows than `max_rows`, or more columns than `max_cols`, the first and
+#' the last ones are drawn, and dots stand for the rest. `show_all = TRUE` draws everything.
+#' [paint_size()] tells how large the device then has to be.
+#'
+#' \if{html}{\figure{diagram-elide.svg}{options: width="600" alt="On the left is a matrix with 12 rows and 8 columns. The cells in its four corners are filled. On the right is what is drawn of it with max_rows = 5 and max_cols = 5: only the cells from the corners, with a row and a column of dots between them. The note below says 8 more rows, 4 more columns."}}
+#'
+#' @section Adding to the ggplot2 version:
+#' The result is a real `ggplot` object, so `+ theme()`, `+ labs()`, `ggsave()` and knitr
+#' chunks work as usual. The cells are not geoms, though. They are one custom drawing,
+#' because their text is fitted to the device at the moment it is drawn, and each number
+#' is drawn in two colours. So:
+#'
+#' * Scales have no effect on the cells. Use `highlight_area` and `highlight_color` to
+#'   fill them.
+#' * A geom added on top is placed on a plain 0 to 1 square, not on the cells.
+#'
 #' @family painters
 #' @rdname paint-matrix
 #' @export
 #' @examples
-#' # Base graphics
+#' scores <- matrix(c(10, 200, -30, 40, 500, 30, 90, -55, 10), nrow = 3)
+#' paint_matrix(scores)
 #'
-#' # Visualize a 3x3
-#' mat_3x3 = matrix(c(10, 200, -30, 40, 500, 30, 90, -55, 10), ncol = 3)
-#' paint_matrix(mat_3x3)
+#' # Label each cell with the expression that reaches it
+#' paint_matrix(scores, show_indices = "cell")
 #'
-#' # Show the cell indices
-#' paint_matrix(mat_3x3, show_indices = "cell")
+#' # Label the rows and columns, and highlight a row
+#' paint_matrix(scores, show_indices = c("row", "column"), highlight_rows = 2)
 #'
-#' # Character data renders as the strings it contains.
-#' paint_matrix(matrix(letters[1:6], nrow = 2))
+#' # Highlight the cells that meet a condition
+#' paint_matrix(scores, highlight_area = scores > 50)
 #'
-#' # A dimnamed matrix labels its rows and columns with its names, like print().
-#' mat_named = matrix(
+#' # Names are drawn when the matrix has them
+#' fuel <- matrix(
 #'   c(21, 6, 22.8, 4), nrow = 2, byrow = TRUE,
 #'   dimnames = list(c("Mazda", "Datsun"), c("mpg", "cyl"))
 #' )
-#' paint_matrix(mat_named)
+#' paint_matrix(fuel)
 #'
-#' # The name above the column, the accessor under the value: both at once.
-#' paint_matrix(mat_named, show_indices = "cell")
-#'
-#' # An index lane wins the axis it names.
-#' paint_matrix(mat_named, show_indices = "row")
-#'
-#' # Or draw no names at all.
-#' paint_matrix(mat_named, show_dimnames = "none")
-#'
-#' # Highlight a row
-#' mat_4x4 = matrix(seq_len(16), nrow = 4)
-#' paint_matrix(
-#'   mat_4x4, show_indices = "row",
-#'   highlight_area = highlight_rows(mat_4x4, rows = 1)
-#' )
-#'
-#' # Highlight values above 5
-#' mat_2x4 = matrix(round(rnorm(16, 5, 2), 2), ncol = 4)
-#' paint_matrix(mat_2x4, highlight_area = mat_2x4 > 2)
+#' # Names outside the cells, the full expression inside
+#' paint_matrix(fuel, show_indices = "cell")
 paint_matrix <- function(
     data,
     show_indices = "none",
     highlight_area = NULL,
-    highlight_color = "lemonchiffon",
+    highlight_color = NULL,
     graph_title = paste0("Data Object: ", deparse(substitute(data))),
     graph_subtitle = NULL,
     sigfig = 3L,
@@ -258,69 +142,22 @@ paint_matrix <- function(
     highlight_rows = NULL,
     highlight_columns = NULL,
     highlight_locations = NULL) {
-  # `graph_title` is a promise over `substitute(data)`, so it has to be forced
-  # here, in the frame whose `data` the user actually named.
-  force(graph_title)
-
-  p <- matrix_prep(
-    data = data,
-    show_indices = show_indices,
-    highlight_area = highlight_area,
-    highlight_color = highlight_color,
-    graph_subtitle = graph_subtitle,
-    sigfig = sigfig,
-    subtle_digits = subtle_digits,
-    max_chars = max_chars,
-    max_rows = max_rows,
-    max_cols = max_cols,
-    show_all = show_all,
-    fontsize = fontsize,
-    family = family,
-    palette = palette,
-    show_dimnames = show_dimnames,
-    max_name_chars = max_name_chars,
-    highlight_rows = highlight_rows,
-    highlight_columns = highlight_columns,
-    highlight_locations = highlight_locations
-  )
-
-  invisible(render_base(
-    p$prep$cells, p$prep$col_w, p$prep$n_row,
-    opts = p$prep$opts,
-    graph_title = graph_title,
-    graph_subtitle = p$graph_subtitle,
-    note = p$prep$note,
-    warn_floor = p$prep$warn_floor
-  ))
+  paint_picture("matrix", environment())
 }
-
-## ggplot2 matrix ----
 
 #' @rdname paint-matrix
 #' @export
 #' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
-#' # ggplot2 graphics ----
+#' # The same pictures with ggplot2
+#' gpaint_matrix(scores, show_indices = "cell")
 #'
-#' # Visualize a 3x3
-#' mat_3x3 = matrix(c(10, 200, -30, 40, 500, 30, 90, -55, 10), ncol = 3)
-#' gpaint_matrix(mat_3x3)
-#'
-#' # View the matrix without any highlighting
-#' gpaint_matrix(mat_3x3, highlight_area = FALSE)
-#'
-#' # Highlight a row
-#' mat_2x2 = matrix(c(1, 2, 3, 4), nrow = 2)
-#' mat_2x2_mask = matrix(c(TRUE, TRUE, FALSE, FALSE), nrow = 2)
-#' gpaint_matrix(mat_2x2, highlight_area = mat_2x2_mask)
-#'
-#' # Highlight values above 5
-#' mat_3x5 = matrix(round(rnorm(15, 5, 2), 2), ncol = 5)
-#' gpaint_matrix(mat_3x5, highlight_area = mat_3x5 > 2)
+#' gpaint_matrix(scores, highlight_area = scores > 50) +
+#'   ggplot2::labs(caption = "Scores above 50")
 gpaint_matrix <- function(
     data,
     show_indices = "none",
     highlight_area = NULL,
-    highlight_color = "lemonchiffon",
+    highlight_color = NULL,
     graph_title = paste0("Data Object: ", deparse(substitute(data))),
     graph_subtitle = NULL,
     sigfig = 3L,
@@ -337,30 +174,51 @@ gpaint_matrix <- function(
     highlight_rows = NULL,
     highlight_columns = NULL,
     highlight_locations = NULL) {
-  force(graph_title)
-  require_ggplot2()
+  gpaint_picture("matrix", environment())
+}
 
-  p <- matrix_prep(
-    data = data,
-    show_indices = show_indices,
-    highlight_area = highlight_area,
-    highlight_color = highlight_color,
-    graph_subtitle = graph_subtitle,
-    sigfig = sigfig,
-    subtle_digits = subtle_digits,
-    max_chars = max_chars,
-    max_rows = max_rows,
-    max_cols = max_cols,
-    show_all = show_all,
-    fontsize = fontsize,
-    family = family,
-    palette = palette,
-    show_dimnames = show_dimnames,
-    max_name_chars = max_name_chars,
-    highlight_rows = highlight_rows,
-    highlight_columns = highlight_columns,
-    highlight_locations = highlight_locations
+#' Describe a matrix as a grid
+#'
+#' The whole matrix is one formatting unit. See [paint_cells()] for the parts of a grid.
+#'
+#' @keywords internal
+#' @noRd
+matrix_grid <- function(data, highlight_area, show_indices, show_dimnames) {
+  check_grid_size(data)
+  index <- index_lanes(show_indices)
+  lanes <- grid_lanes(data, show_dimnames, index$row, index$column)
+  list(
+    depth = rep(nrow(data), ncol(data)),
+    mask = resolve_highlight(highlight_area, dim(data)),
+    units = function(at) list(strip_asis(data[at$rows, at$cols, drop = FALSE])),
+    subscript = grid_subscript,
+    index = index,
+    row_names = lanes$nm_row,
+    col_names = lanes$nm_col,
+    # Whether or not the names are drawn in the margins, they are how to reach a cell.
+    cell_names = list(row = axis_names(data, "row"), col = axis_names(data, "column")),
+    max_rows = 20L, max_cols = 15L,
+    nouns = c("row", "column")
   )
+}
 
-  gpaint_skin(p$prep, graph_title, p$graph_subtitle)
+#' The expression for a cell, a row or a column of a matrix or data frame
+#'
+#' @param i,j A row and a column. Leave one out for the expression that takes all of it.
+#'
+#' @keywords internal
+#' @noRd
+grid_subscript <- function(i = "", j = "") {
+  paste0("[", i, ", ", j, "]")
+}
+
+#' Check the size of a matrix or a data frame
+#'
+#' @keywords internal
+#' @noRd
+check_grid_size <- function(data) {
+  check_size(
+    as.double(nrow(data)) * ncol(data),
+    paste("The data has", nrow(data), "rows and", ncol(data), "columns")
+  )
 }

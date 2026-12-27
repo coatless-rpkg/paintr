@@ -3,13 +3,13 @@
 \name{paint_array}
 \alias{paint_array}
 \alias{gpaint_array}
-\title{Visualize Data Inside of an Array}
+\title{Draw an array, one block per slice}
 \usage{
 paint_array(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -34,7 +34,7 @@ gpaint_array(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -56,229 +56,132 @@ gpaint_array(
 )
 }
 \arguments{
-\item{data}{An \code{array}. A \code{matrix} and a \code{table} are arrays and are
-drawn as such. Rank 1 is not drawn.}
+\item{data}{An array or a table with at least two dimensions.}
 
-\item{show_indices}{Display indices based on location. A character vector, so
-several kinds of index can be asked for at once:
-\code{"none"} (the default), \code{"cell"} (\verb{[1, 2, 3]}, inside the
-cell), \code{"row"} (\verb{[1, , 3]}, to the left of each block),
-\code{"column"} (\verb{[, 2, 3]}, above each block), or \code{"all"}.
+\item{show_indices}{Which index labels to draw: \code{"none"} (the default), \code{"row"} for
+\verb{[1, , 3]} beside each row, \code{"column"} for \verb{[, 2, 3]} above each column, \code{"cell"} for
+\verb{[1, 2, 3]} inside each cell, or \code{"all"} for all three. Ask for several at once with a
+vector. Each label has a place for every dimension, because \code{a[1, 2]} is an error for a
+three-dimensional array. Inside a cell, names are used where there are any, as in
+\verb{["1st", "Male", "Child"]}, unless they are longer than \code{max_name_chars} or are used
+more than once.}
 
-Every one of them is a subscript expression that RUNS -- see the section above.}
+\item{highlight_area}{Which cells to fill: a logical array the same shape as \code{data}, from
+\code{\link[=highlight_data]{highlight_data()}} or from a comparison such as \code{data > 5}. A single \code{TRUE} or \code{FALSE}
+applies to every cell, and \code{NA} counts as \code{FALSE}. \code{NULL} (the default) fills nothing.}
 
-\item{highlight_area}{Logical array the same shape as \code{data}, marking the cells
-to fill. Build it with \code{\link[=highlight_data]{highlight_data()}}, which masks an
-array of any rank. A length-one logical is recycled.
-Default: \code{NULL}, which highlights nothing.}
+\item{highlight_color}{Colour to fill the highlighted cells with. The default, \code{NULL},
+is the colour that belongs to the \code{palette}.}
 
-\item{highlight_color}{Color to use to fill the background of a cell.}
+\item{graph_title}{Title, drawn at the top left. The default names the expression
+that was passed as \code{data}. \code{NULL} draws no title.}
 
-\item{graph_title}{Title to appear in the upper left hand corner of the graph.}
+\item{graph_subtitle}{Subtitle, drawn under the title. \code{NULL} (the default) describes
+the data: its full size, whatever part of it is drawn, and its class. \code{NA} or \code{""}
+draws no subtitle.}
 
-\item{graph_subtitle}{Subtitle to appear immediately under the graph title.
-\code{NULL} (the default) describes the data: its full shape
-(\verb{4 x 2 x 2 x 2}) and its class. \code{NA} or \code{""} draws no
-subtitle.}
+\item{sigfig}{Significant digits to draw in full ink, from 1 to 15. Default: \code{3}. The
+whole part of a number is always complete, and its further digits are grey: \code{1234} ends
+in a grey \code{4}. Further decimals are rounded away: \code{3.14159} is drawn as \code{3.14}.}
 
-\item{sigfig}{Significant digits drawn in black. Digits past the
-\code{sigfig}-th are drawn in grey; nothing is discarded.
-Must be in \code{1:15}.}
+\item{subtle_digits}{Which digits to draw in grey: \code{"insignificant"} (the default) for
+all that come after the first \code{sigfig}, \code{"rounded"} for those of numbers that
+had to be rounded, or \code{"none"}.}
 
-\item{subtle_digits}{Which digits are drawn grey. \code{"insignificant"} (the
-default) greys everything past the \code{sigfig}-th
-significant digit; \code{"rounded"} greys only digits the
-rendering actually lost; \code{"none"} draws everything black.}
+\item{max_chars}{Longest a string may be before it is cut short. Default: \code{12}.}
 
-\item{max_chars}{Strings longer than this are truncated with an ellipsis.}
+\item{max_rows, max_cols}{Most rows and columns to draw of each slice before the middle
+is left out. \code{NULL} (the default) is \code{10} and \code{8}, or the \code{20} and \code{15} of
+\code{\link[=paint_matrix]{paint_matrix()}} for an array with two dimensions.}
 
-\item{max_rows, max_cols}{Elide the middle of each \emph{block} when the array has more
-rows or columns than this. \code{NULL} (the default) takes the
-cap that suits the RANK of the thing being drawn: \code{10} by
-\code{8} for an array of rank 3 or more -- tighter than
-\code{\link[=paint_matrix]{paint_matrix()}}'s \code{20} by \code{15}, because the picture is
-several blocks wide and they share the device between them
--- and \code{20} by \code{15} for a rank-2 array, \strong{because a rank-2
-array is a matrix and is drawn as one}. Passing \code{NULL}
-rather than \code{10} here is the whole of what makes
-\code{paint_array(m)} and \code{paint_matrix(m)} the same picture for
-a matrix of any size; a hard \code{10} would elide a 12x10 matrix
-that \code{paint_matrix()} draws whole. A number overrides both
-cases. As always, the decision is made on the dimensions
-alone, with no device consulted.}
+\item{max_slices}{Most slices to draw along each further dimension before the middle
+ones are left out. Default: \code{4}. A \code{"..."} stands in for the ones that are hidden, and
+a note under the picture says how many there are.}
 
-\item{max_slices}{Elide the slice axes when the array has more slices than
-this along either of them, drawing a \code{"..."} block in
-place of the hidden ones. Default: \code{4}.
+\item{slices_per_row}{How many slices to draw in a row before starting the next. \code{NULL}
+(the default) lays them out by dimension, as described above. Each slice keeps its
+title, so wrapping changes where it is drawn and not what it is called.}
 
-The picture is \code{max_slices} matrices wide, so this is the knob that costs the
-most: at \code{4}, \code{Titanic} and \code{HairEyeColor} draw whole and \code{UCBAdmissions} draws
-three of its six departments and says \verb{# 3 more slices}. Raise it (or set
-\code{show_all}) to see them all, at a smaller size.}
+\item{show_all}{Draw every cell, however small the text becomes. Default: \code{FALSE}.}
 
-\item{slices_per_row}{Wrap the slice blocks into a grid this many to a row,
-instead of the array's own layout. \code{NULL} (the default) is today's picture
-exactly: a 3-D array in one row, a 4-D-or-higher array in its natural grid.
-A positive whole number takes the slices in their natural order -- the order
-the block titles enumerate -- and wraps them onto as many rows as it takes,
-like \code{ggplot2::facet_wrap()}. Every block keeps its FULL, honest slice title
-(\verb{, , 5} stays \verb{, , 5}), so wrap position is reading order, never a claim about
-the data: it cannot make a 3-D array read as a 4-D one. It composes with
-\code{max_slices} -- a wrapped array still elides and draws its \code{"..."} block -- and
-a value at least the slice count simply draws one row. A \code{matrix} has one
-slice, so it is a no-op there.}
+\item{fontsize}{Text size in points. \code{NULL} (the default) fits the text to the device,
+with a warning when it comes out smaller than 5 points. See \code{\link[=paint_size]{paint_size()}} for the
+size of device that a picture needs.}
 
-\item{show_all}{Draw every cell, however small the text becomes. Warns
-when the text falls below the legibility floor.}
+\item{family}{Font family. Default: \code{"mono"}.}
 
-\item{fontsize}{Font size in points. \code{NULL} (the default) fits the text
-to the device.}
+\item{palette}{Colours to draw with: \code{"mint"}, \code{"slate"}, \code{"warm"} or \code{"classic"}, or a
+named list with a colour for each of \code{value}, \code{na}, \code{special}, \code{insig}, \code{label},
+\code{label2}, \code{grid}, \code{outline}, \code{bg} and \code{highlight}. \code{NULL} (the default) uses
+\code{getOption("paintr.palette")}, or \code{"mint"} if that is not set.}
 
-\item{family}{Font family. \code{"mono"} by default.}
+\item{show_dimnames}{Which of the array's \code{dimnames()} to draw: \code{"all"} (the default),
+\code{"row"}, \code{"column"}, \code{"slice"} or \code{"none"}. \code{"slice"} puts the names in the titles, as
+in \verb{, , Child, No} rather than \verb{, , 1, 1}. An index label takes the place of the names
+on the same side.}
 
-\item{palette}{Colour palette for the drawing. One of \code{"mint"} (the
-default), \code{"slate"}, \code{"warm"}, or \code{"classic"} (the
-original look). Defaults to the \code{"paintr.palette"}
-option when unset. A named list of colours is also
-accepted.}
+\item{max_name_chars}{Longest a column or slice name may be before it is cut short.
+Default: \code{8}.}
 
-\item{show_dimnames}{Which of the array's \code{dimnames()} to draw. A character
-vector, because \code{dimnames()} is a \emph{list} with one slot per
-axis: \code{"none"}, \code{"row"}, \code{"column"}, \code{"slice"}, or \code{"all"}
-(the default).
-
-\code{"slice"} is what puts the names in the block titles: with it, a block of
-\code{Titanic} is titled \verb{, , Child, No}; without it, \verb{, , 1, 1}. An index lane the
-caller asks for \strong{wins} the axis it names, exactly as it does for a matrix.
-Each name is truncated at \code{max_name_chars}, exactly as a column name is.
-
-The title is the block's \strong{subscript}, and not \code{print()}'s full subscript
-line. When an array's \code{dimnames()} are themselves \emph{named} -- \code{Titanic}'s are
-(\code{Class}, \code{Sex}, \code{Age}, \code{Survived}) -- \code{print()} writes
-\verb{, , Age = Child, Survived = No} where this writes \verb{, , Child, No}. The axis
-names are omitted because the title is fitted against the width of the block it
-spans, and the long form costs \code{Titanic} 48\% of its font (15.7pt to 8.2pt at
-7x5in); rank-3 tables such as \code{HairEyeColor} pay nothing for it, so the cost
-lands entirely on the largest arrays. \verb{, , Child, No} is still the accessor:
-\code{Titanic[, , 1, 1]} returns the block it sits over.}
-
-\item{max_name_chars}{Longest a \emph{column} name may be drawn before it is
-truncated. Default: \code{8}. A matrix is one formatting unit,
-so every column of it is as wide as the widest: a long
-column name widens every cell in the picture. Row names
-sit in a gutter of their own, cost the values nothing, and
-are truncated at \code{max_chars} instead.}
-
-\item{highlight_rows, highlight_columns, highlight_locations}{Shorthand for
-\code{highlight_area}, built for you with \code{\link[=highlight_data]{highlight_data()}}:
-\code{highlight_rows} and \code{highlight_columns} mark that row or
-column of EVERY slice (the first two axes a block is made
-of), and \code{highlight_locations} takes a full coordinate per
-point -- one column per dimension -- to reach a single
-cell. So \code{highlight_rows = 1} is exactly
-\code{highlight_area = highlight_data(data, rows = 1)}. Give
-several at once to fill their union. Supplying
-\code{highlight_area} together with any of these is an error.
-Default: \code{NULL}.}
+\item{highlight_rows, highlight_columns, highlight_locations}{A shorter way to write
+\code{highlight_area}. \code{highlight_rows} and \code{highlight_columns} fill that row or column of
+every slice. \code{highlight_locations} fills single cells, and is a matrix with a column
+for each dimension. Used together, they fill every cell that any of them selects. They
+cannot be combined with \code{highlight_area}.}
 }
 \value{
-\code{paint_array()} invisibly returns the resolved cell table. See \code{\link[=paint_matrix]{paint_matrix()}}
-for its components.
-\code{gpaint_array()} returns a \code{ggplot} object.
+\code{paint_array()} returns a description of the picture it drew, invisibly. See
+\code{\link[=paint_matrix]{paint_matrix()}} for what is in it. \code{gpaint_array()} returns a \code{ggplot} object.
 }
 \description{
-Generate a graph showing the contents of an array of any rank, laid out the way
-\code{print()} lays one out: a block per slice, each under the \verb{, , Male, Child}
-subscript title that names it.
+\code{paint_array()} draws an array with base graphics, on the current device.
+\code{gpaint_array()} draws the same picture as a \code{ggplot} object.
 }
 \details{
-\code{paint_array()} draws on the current base graphics device. \code{gpaint_array()}
-returns a \code{ggplot} object.
+An array of three or more dimensions is drawn as a set of matrices, one for each slice.
+The title of each says which slice it is, such as \verb{, , 2}. A three-dimensional array is
+laid out in one row. A four-dimensional one is laid out as a grid, with the third
+dimension across and the fourth down.
 
-\strong{A matrix is an array, and this draws it.} \code{is.array(matrix(1:4, 2))} is TRUE,
-and a rank-two array is simply the case of this picture with one block and no
-title to put over it -- so \code{paint_array(m)} and \code{\link[=paint_matrix]{paint_matrix()}} draw the same
-picture of the same matrix, down to the cell, because they run the same code.
+\if{html}{\figure{diagram-array.svg}{options: width="600" alt="Two pictures of an array with two rows, three columns and two slices. At the top the slices lie on each other like two cards, the first one in front. At the bottom they are side by side, with the labels , , 1 and , , 2 above them. The value in row 2, column 3 of slice 2 is filled in both."}}
+
+A matrix is an array with one slice, and is drawn as \code{\link[=paint_matrix]{paint_matrix()}} draws it. So is a
+table of two factors.
+
+The array is formatted as one block and drawn at one text size, so the same value looks
+the same in every slice.
 }
-\section{The label under the cell is the expression you type}{
+\section{Adding to the ggplot2 version}{
 
-This is the promise the package is built on, and an array is where it is easiest
-to break. On a 3-D array, \code{a[1, ]} and \code{a[2, 3]} are not "shorthand" -- they are
-\strong{errors}:
-
-\if{html}{\out{<div class="sourceCode">}}\preformatted{a <- array(1:24, c(2, 3, 4))
-a[1, ]      # Error in a[1, ] : incorrect number of dimensions
-a[2, 3]     # Error in a[2, 3] : incorrect number of dimensions
-a[2, 3, 4]  # 24
-}\if{html}{\out{</div>}}
-
-So every index this picture draws carries the array's full subscript arity, with
-the slice filled in from the block the label sits in: the row gutter reads
-\verb{[1, , 3]}, the column lane \verb{[, 2, 3]}, and the in-cell index \verb{[1, 2, 3]}. Copy
-any label off the picture, type it, and it returns the thing it was drawn beside.
-A 4-D array reads \verb{[1, 2, 3, 2]}. A matrix reads \verb{[1, 2]}, exactly as
-\code{\link[=paint_matrix]{paint_matrix()}} does.
-
-\code{show_indices = "all"} is the call this section exists for.
+The result is a real \code{ggplot} object, so \code{+ theme()}, \code{+ labs()}, \code{ggsave()} and knitr
+chunks work as usual. The cells are not geoms, though. They are one custom drawing,
+because their text is fitted to the device at the moment it is drawn, and each number
+is drawn in two colours. So:
+\itemize{
+\item Scales have no effect on the cells. Use \code{highlight_area} and \code{highlight_color} to
+fill them.
+\item A geom added on top is placed on a plain 0 to 1 square, not on the cells.
 }
-
-\section{The whole array is one formatting unit}{
-
-A \code{1e15} in the third slice flips the \emph{first} slice into scientific notation, and
-the same number is drawn the same way in every block. An array is one homogeneous
-object -- \code{a[1, 1, 1]} and \code{a[2, 3, 4]} measure the same thing in the same units
--- and R's own \code{print()} formats it to one common width across every slice. This
-is the opposite of a data frame, whose columns are separate \emph{variables} and are
-therefore formatted separately.
-}
-
-\section{The slices are not panels}{
-
-They are blocks in a single cell table, and that is not an implementation detail.
-The font size is fitted to one table, so every block in the picture is drawn at
-the same size. Laying the slices out as real graphics panels -- \code{par(mfrow =)},
-\code{layout()}, or one grid viewport each -- fits a \emph{separate} font to each one, and
-three slices of one array come out at 24, 12.4 and 23.1 points: the same number,
-drawn at half the size, two inches to the left. Equal panels, unequal fonts.
 }
 
 \examples{
-# Base graphics
+cube <- array(1:12, dim = c(2, 3, 2))
+paint_array(cube)
 
-# A 3-D array lays its slabs out in one line.
-paint_array(array(1:24, c(2, 3, 4)))
+# Every label is an expression that works: cube[2, 3, 2] is 12
+paint_array(cube, show_indices = "cell")
 
-# Wrap the same slabs three to a row instead. Every block keeps its true slice
-# title, so this is reading order, not a fourth dimension.
-paint_array(array(1:36, c(2, 3, 6)), slices_per_row = 3, show_all = TRUE)
+# Highlight a row of every slice
+paint_array(cube, highlight_rows = 1)
 
-# A 4-D contingency table is a real grid of blocks: across is the third
-# dimension, down is the fourth.
+# Six slices, three to a row
+paint_array(array(1:36, dim = c(2, 3, 6)), slices_per_row = 3, show_all = TRUE)
+
+# A table of four factors: the third across, the fourth down
 paint_array(Titanic)
-
-# The accessor lesson. Every label is an expression that runs: the value under
-# `[2, 3, 2]` is exactly what `a[2, 3, 2]` returns.
-paint_array(array(1:12, c(2, 3, 2)), show_indices = "all")
-
-# A matrix IS an array, and this draws it -- the same picture paint_matrix() does.
-paint_array(matrix(1:6, nrow = 2))
-
-\donttest{
-# Highlight a row of every slice.
-paint_array(Titanic, highlight_area = highlight_data(Titanic, rows = 1))
-
-# Six departments, three drawn: the gap is always drawn, on the slice axis too.
-paint_array(UCBAdmissions)
-}
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-# ggplot2 graphics ----
-
-gpaint_array(array(1:24, c(2, 3, 4)))
-
-# Wrap six slabs into a 2x3 grid, in reading order.
-gpaint_array(array(1:36, c(2, 3, 6)), slices_per_row = 3, show_all = TRUE)
-
-gpaint_array(HairEyeColor)
+# The same picture with ggplot2
+gpaint_array(cube, show_indices = "cell")
 \dontshow{\}) # examplesIf}
 }
 \seealso{

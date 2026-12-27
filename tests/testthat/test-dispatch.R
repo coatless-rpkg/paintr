@@ -1,17 +1,12 @@
-# The dispatch battery. This is the test that catches the `.vector` trap.
+# Every type of value, in every painter.
 #
-# R's "vector" is not the concept its name suggests, and the package has been bitten
-# by it twice:
+# R's "vector" is not the concept its name suggests. `inherits(letters, "vector")` is
+# FALSE, so an S3 method for "vector" is never used for an atomic vector. And
+# `is.vector(factor("a"))` is FALSE, because `is.vector()` rejects anything that has an
+# attribute other than `names`.
 #
-#   * `inherits(letters, "vector")` is FALSE, so `highlight_data.vector()` is never
-#     SELECTED by UseMethod() for an atomic vector and `highlight_data(letters)`
-#     fell through to `.default`, which stops. (Bug 5.)
-#   * `is.vector(factor("a"))` is FALSE -- `is.vector()` rejects anything carrying an
-#     attribute other than `names` -- so `paint_vector()`'s type guard rejected every
-#     factor and every Date.
-#
-# Neither is caught by testing "does a numeric vector draw?". They are only caught by
-# looping every type across every painter, which is what this file does.
+# A test that draws one numeric vector would not notice either of them. So this file goes
+# through all the types and all the painters.
 
 # `pdf(NULL)` is the test device: full strwidth()/par() support, no file I/O, and
 # no Rplots.pdf left in the working directory for R CMD check to complain about.
@@ -186,7 +181,7 @@ test_that("THE TYPE GATE: every list-backed S3 class is refused, by painter and 
 })
 
 # ---------------------------------------------------------------------------
-# Bug 5: highlight_data() on the types that used to fall through to .default
+# highlight_data() on every type that a painter draws
 # ---------------------------------------------------------------------------
 
 test_that("highlight_data() accepts character, logical and data frames", {
@@ -200,8 +195,7 @@ test_that("highlight_data() accepts character, logical and data frames", {
 })
 
 test_that("highlight_locations() feeds a character vector into paint_vector()", {
-  # The exact composition the design document calls out: without the Bug 5 fix the
-  # character repair ships half-broken, because this line still errors.
+  # The two functions are made to be used together.
   withr_opt <- options(paintr.warn_floor = FALSE)
   on.exit(options(withr_opt), add = TRUE)
 

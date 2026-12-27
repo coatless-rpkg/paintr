@@ -3,14 +3,14 @@
 \name{paint_vector}
 \alias{paint_vector}
 \alias{gpaint_vector}
-\title{Visualize Data Inside of a Vector}
+\title{Draw a vector}
 \usage{
 paint_vector(
   data,
   layout = c("vertical", "horizontal"),
   show_indices = c("none", "inside", "outside"),
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -32,7 +32,7 @@ gpaint_vector(
   layout = c("vertical", "horizontal"),
   show_indices = c("none", "inside", "outside"),
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -50,151 +50,112 @@ gpaint_vector(
 )
 }
 \arguments{
-\item{data}{An object that has the class of \code{vector}. Factors,
-Dates and other classed atomic vectors are accepted too.}
+\item{data}{A vector. Factors, dates and other atomic vectors that carry a class are
+accepted too.}
 
-\item{layout}{Orientation of the vector. Default: \code{"vertical"}.}
+\item{layout}{Draw the vector \code{"vertical"} (the default), one element per row, or
+\code{"horizontal"}, one element per column.}
 
-\item{show_indices}{Display data indices either \code{"inside"} the cell,
-\code{"outside"} it, or \code{"none"}. Default: \code{"none"}.
-Exactly one value: a vector has a single index \verb{[i]},
-so its placements are mutually exclusive. (A matrix or
-data frame has independent row, column and cell lanes,
-and \code{\link[=paint_matrix]{paint_matrix()}} does take several at once.)}
+\item{show_indices}{Where to draw the index \verb{[i]} of each element: \code{"none"} (the
+default), \code{"inside"} its cell, or \code{"outside"}, beside or above it. A vector has one
+index, so this takes a single value.}
 
-\item{highlight_area}{Logical vector the same length as \code{data}, marking the
-cells to fill. A length-one logical is recycled.
-Default: \code{NULL}, which highlights nothing.}
+\item{highlight_area}{Which elements to fill: a logical vector as long as \code{data}, from
+\code{\link[=highlight_data]{highlight_data()}} or from a comparison such as \code{data > 5}. A single \code{TRUE} or
+\code{FALSE} applies to every element, and \code{NA} counts as \code{FALSE}. \code{NULL} (the default)
+fills nothing.}
 
-\item{highlight_color}{Color to use to fill the background of a cell.}
+\item{highlight_color}{Colour to fill the highlighted cells with. The default, \code{NULL},
+is the colour that belongs to the \code{palette}.}
 
-\item{graph_title}{Title to appear in the upper left hand corner of the graph.}
+\item{graph_title}{Title, drawn at the top left. The default names the expression
+that was passed as \code{data}. \code{NULL} draws no title.}
 
-\item{graph_subtitle}{Subtitle to appear immediately under the graph title.
-\code{NULL} (the default) describes the data: its length and
-its class. \code{NA} or \code{""} draws no subtitle; any other
-string is drawn as given. The default reports the length
-of the data itself, not of the drawing, so an elided
-vector still reports all of its elements.}
+\item{graph_subtitle}{Subtitle, drawn under the title. \code{NULL} (the default) describes
+the data: its full size, whatever part of it is drawn, and its class. \code{NA} or \code{""}
+draws no subtitle.}
 
-\item{sigfig}{Significant digits drawn in black. Digits past the
-\code{sigfig}-th are drawn in grey; nothing is discarded.
-Must be in \code{1:15}.}
+\item{sigfig}{Significant digits to draw in full ink, from 1 to 15. Default: \code{3}. The
+whole part of a number is always complete, and its further digits are grey: \code{1234} ends
+in a grey \code{4}. Further decimals are rounded away: \code{3.14159} is drawn as \code{3.14}.}
 
-\item{subtle_digits}{Which digits are drawn grey. \code{"insignificant"} (the
-default) greys everything past the \code{sigfig}-th
-significant digit; \code{"rounded"} greys only digits the
-rendering actually lost; \code{"none"} draws everything black.}
+\item{subtle_digits}{Which digits to draw in grey: \code{"insignificant"} (the default) for
+all that come after the first \code{sigfig}, \code{"rounded"} for those of numbers that
+had to be rounded, or \code{"none"}.}
 
-\item{max_chars}{Strings longer than this are truncated with an ellipsis.}
+\item{max_chars}{Longest a string may be before it is cut short. Default: \code{12}.}
 
-\item{max_rows, max_cols}{Elide the middle of the vector when it is longer than
-this. A vertical vector is elided by \code{max_rows}, a
-horizontal one by \code{max_cols}.}
+\item{max_rows, max_cols}{Most elements to draw before the middle is left out:
+\code{max_rows} for a vertical vector and \code{max_cols} for a horizontal one. Defaults: \code{20}
+and \code{15}. A note under the picture says how many are hidden.}
 
-\item{show_all}{Draw every cell, however small the text becomes. Warns
-when the text falls below the legibility floor.}
+\item{show_all}{Draw every cell, however small the text becomes. Default: \code{FALSE}.}
 
-\item{fontsize}{Font size in points. \code{NULL} (the default) fits the text
-to the device.}
+\item{fontsize}{Text size in points. \code{NULL} (the default) fits the text to the device,
+with a warning when it comes out smaller than 5 points. See \code{\link[=paint_size]{paint_size()}} for the
+size of device that a picture needs.}
 
-\item{family}{Font family. \code{"mono"} by default.}
+\item{family}{Font family. Default: \code{"mono"}.}
 
-\item{palette}{Colour palette for the drawing. One of \code{"mint"} (the
-default), \code{"slate"}, \code{"warm"}, or \code{"classic"} (the
-original look). Defaults to the \code{"paintr.palette"}
-option when unset. A named list of colours is also
-accepted.}
+\item{palette}{Colours to draw with: \code{"mint"}, \code{"slate"}, \code{"warm"} or \code{"classic"}, or a
+named list with a colour for each of \code{value}, \code{na}, \code{special}, \code{insig}, \code{label},
+\code{label2}, \code{grid}, \code{outline}, \code{bg} and \code{highlight}. \code{NULL} (the default) uses
+\code{getOption("paintr.palette")}, or \code{"mint"} if that is not set.}
 
-\item{show_names}{Draw the vector's \code{names()} in the label lane its layout
-gives it: a gutter to the left when the vector is
-vertical, a lane above it when it is horizontal.
-Default: \code{TRUE}. A logical scalar, because \code{names()}
-returns one vector. An unnamed vector draws no lane.
+\item{show_names}{Draw the names of the vector, when it has any? Default: \code{TRUE}. They
+sit where \code{show_indices = "outside"} would put the index, and that takes their place.
+To see both, use \code{show_indices = "inside"}.}
 
-\code{show_indices = "outside"} \strong{wins} that lane, because the caller asked for it
-by name. \code{show_indices = "inside"} draws the index \emph{within} the cell, so it
-composes with the names instead of competing with them.}
+\item{max_name_chars}{Longest a name may be before it is cut short, in a horizontal
+vector. Default: \code{8}. The names of a vertical vector have a margin of their own and
+are cut short at \code{max_chars}.}
 
-\item{max_name_chars}{Longest a name may be drawn before it is truncated.
-Default: \code{8}. It bites only a \code{"horizontal"} vector,
-whose names sit over the cells and widen them; a vertical
-vector's names are in a gutter of their own and are
-truncated at \code{max_chars} instead.}
-
-\item{highlight_locations}{Shorthand for \code{highlight_area}: instead of building a
-mask, give the element positions to fill and the mask is
-built for you with \code{\link[=highlight_locations]{highlight_locations()}}. So
-\code{highlight_locations = c(2, 4)} is exactly
-\code{highlight_area = highlight_locations(data, c(2, 4))}. A
-vector has a single axis addressed by position, so this is
-the only shorthand it takes -- there are no rows or columns
-to name. Supplying \code{highlight_area} together with it is an
-error. Default: \code{NULL}.}
+\item{highlight_locations}{A shorter way to write \code{highlight_area}: the positions, or
+the names, of the elements to fill. The two cannot be combined.}
 }
 \value{
-\code{paint_vector()} invisibly returns the resolved cell table. See \code{\link[=paint_matrix]{paint_matrix()}}
-for its components.
-\code{gpaint_vector()} returns a \code{ggplot} object.
+\code{paint_vector()} returns a description of the picture it drew, invisibly. See
+\code{\link[=paint_matrix]{paint_matrix()}} for what is in it. \code{gpaint_vector()} returns a \code{ggplot} object.
 }
 \description{
-Generate a graph showing the contents of a vector.
+\code{paint_vector()} draws a vector with base graphics, on the current device.
+\code{gpaint_vector()} draws the same picture as a \code{ggplot} object.
 }
-\details{
-\code{paint_vector()} draws on the current base graphics device.
-\code{gpaint_vector()} returns a \code{ggplot} object.
-}
-\section{The ggplot object is a shell}{
+\section{Adding to the ggplot2 version}{
 
-\code{gpaint_vector()} returns a real \code{ggplot} object -- \code{+ theme()}, \code{ggsave()},
-\code{print()} and knitr chunks all work -- but its panel is drawn \emph{entirely} by a
-custom grid grob, held in a single \code{annotation_custom()} over a meaningless
-\verb{0..1} coordinate system. There is no \code{aes()}, no geom and no scale carrying
-any meaning, so:
+The result is a real \code{ggplot} object, so \code{+ theme()}, \code{+ labs()}, \code{ggsave()} and knitr
+chunks work as usual. The cells are not geoms, though. They are one custom drawing,
+because their text is fitted to the device at the moment it is drawn, and each number
+is drawn in two colours. So:
 \itemize{
-\item \code{ggplot_build()} sees an empty layer.
-\item \verb{+ scale_fill_*()}, \verb{+ scale_x_*()} and friends have no effect on the drawing.
-Use \code{highlight_area} and \code{highlight_color} to fill cells.
-\item \code{+ geom_point()} would draw onto the \verb{0..1} coordinate system, not onto the
-cells.
+\item Scales have no effect on the cells. Use \code{highlight_area} and \code{highlight_color} to
+fill them.
+\item A geom added on top is placed on a plain 0 to 1 square, not on the cells.
 }
-
-This is not a shortcut around ggplot2. The cell text is fitted to the device at
-\emph{draw} time, which no geom can do, because a layer is built long before the
-device size is known; and every number is drawn as two spans in two colors,
-which \code{geom_text()} cannot do at all. A custom grob is the only mechanism that
-can do either.
 }
 
 \examples{
-# Base graphics
+readings <- c(-3, 5, NA, Inf, 2, 1)
+paint_vector(readings)
 
-# Visualize a vector with 5 elements
-vec_5 <- round(rnorm(5, 0, 4), 2)
-paint_vector(vec_5)
+# Lay it on its side, with the index of each element inside its cell
+paint_vector(readings, layout = "horizontal", show_indices = "inside")
 
-# Character vectors render as the strings they contain.
-paint_vector(letters[1:5], layout = "horizontal")
+# Index outside, three elements highlighted by position
+paint_vector(readings, show_indices = "outside", highlight_locations = c(2, 4, 6))
 
-# A named vector draws its names, like print() does.
-paint_vector(c(alpha = 1, beta = 2.5, gamma = -30))
+# Highlight the elements that meet a condition
+paint_vector(readings, highlight_area = readings > 1)
 
-# The name beside the cell, the accessor inside it: both at once.
-paint_vector(c(alpha = 1, beta = 2.5), show_indices = "inside")
+# Names are drawn when the vector has them
+steps <- c(mon = 4200, tue = 8150, wed = 6890)
+paint_vector(steps)
 
-# Visualize a 6 element vector with indices underneath the data
-vec_6 <- c(-3, 5, NA, Inf, 2, 1)
-paint_vector(vec_6, layout = "horizontal", show_indices = "inside")
-
-# Highlight the 2nd, 4th, and 6th cell with indices shown outside
-paint_vector(
-  vec_6, show_indices = "outside",
-  highlight_area = highlight_locations(vec_6, c(2, 4, 6))
-)
+# The name beside the cell, the index inside it
+paint_vector(steps, show_indices = "inside")
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-# ggplot2 graphics ----
-
-gpaint_vector(c(-3, 5, NA, Inf, 2, 1))
+# The same pictures with ggplot2
+gpaint_vector(readings)
 
 gpaint_vector(letters[1:5], layout = "horizontal", show_indices = "outside")
 \dontshow{\}) # examplesIf}

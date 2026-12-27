@@ -6,21 +6,24 @@
 \alias{paintr-package}
 \title{paintr: Create Graphics of 'R' Data Structures}
 \description{
-Draw teaching diagrams of the contents of common 'R' data structures.
+Draw the contents of R data structures as pictures, for teaching and for learning.
 }
 \details{
-paintr draws five structures (vectors, matrices, data frames, lists, and
-arrays) with two backends, base graphics through the \verb{paint_*()} functions
-and 'ggplot2' through the \verb{gpaint_*()} functions. The label under each cell is
-the expression you would type to reach that cell, so every picture doubles as
-a lesson in how to subset and index the object it draws.
+paintr draws five structures: vectors, matrices, data frames, lists and arrays. There are
+two functions for each. The one that starts with \code{paint_} draws with base graphics, and the
+one that starts with \code{gpaint_} returns a 'ggplot2' object.
+
+Every value gets a cell of its own, in the place that it has in the data. Ask for labels
+with \code{show_indices}: each label is the code that gets what it belongs to, so a picture can
+be a lesson in indexing too.
 }
 \seealso{
-The package vignettes:
+The articles, which are vignettes of the package:
 \itemize{
-\item \code{vignette("paintr", package = "paintr")}
-\item \code{vignette("highlighting", package = "paintr")}
-\item \code{vignette("base-vs-ggplot2", package = "paintr")}
+\item \code{vignette("paintr", package = "paintr")} is the place to start. It shows how to read a
+picture.
+\item \code{vignette("highlighting", package = "paintr")} shows how to fill cells with a colour.
+\item \code{vignette("base-vs-ggplot2", package = "paintr")} compares the two kinds of function.
 }
 }
 \author{

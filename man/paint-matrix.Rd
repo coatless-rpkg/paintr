@@ -3,13 +3,13 @@
 \name{paint_matrix}
 \alias{paint_matrix}
 \alias{gpaint_matrix}
-\title{Visualize Data Inside of a Matrix}
+\title{Draw a matrix}
 \usage{
 paint_matrix(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -32,7 +32,7 @@ gpaint_matrix(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -52,193 +52,155 @@ gpaint_matrix(
 )
 }
 \arguments{
-\item{data}{An object that has the class of \code{matrix}.}
+\item{data}{A matrix.}
 
-\item{show_indices}{Display indices based on location. A character vector,
-so several kinds of index can be asked for at once.
-Values are:
-\code{"none"}: no indices, \code{"cell"}: matrix cell indices \verb{[i, j]},
-\code{"row"}: row indices \verb{[i, ]} to the left of the matrix,
-\code{"column"}: column indices \verb{[, j]} above the matrix, and
-\code{"all"}: row, column, and cell indices together.
-Default: \code{"none"}.
+\item{show_indices}{Which index labels to draw: \code{"none"} (the default), \code{"row"} for
+\verb{[1, ]} beside each row, \code{"column"} for \verb{[, 1]} above each column, \code{"cell"} for
+\verb{[1, 1]} inside each cell, or \code{"all"} for all three. Ask for several at once with a
+vector, such as \code{c("row", "column")}. Each label is the expression to type after the
+name of the matrix to reach what it labels. Inside a cell, a row or a column that has a
+name goes by it, as in \verb{["Mazda", "mpg"]}, unless the name is longer than
+\code{max_name_chars} or is used more than once.}
 
-Each value switches on its own lane, so \code{c("row", "column")} draws the row
-\emph{and} the column indices but no cell indices, and \code{"all"} is the same as
-\code{c("cell", "row", "column")}. Combining \code{"none"} with anything else is
-contradictory, and the other values win: \code{c("none", "row")} draws row
-indices. An unknown value is an error, not a silent no-op.}
+\item{highlight_area}{Which cells to fill: a logical matrix the same shape as \code{data},
+from \code{\link[=highlight_data]{highlight_data()}} or from a comparison such as \code{data > 5}. A single \code{TRUE} or
+\code{FALSE} applies to every cell, and \code{NA} counts as \code{FALSE}. \code{NULL} (the default)
+fills nothing.}
 
-\item{highlight_area}{Logical matrix the same shape as \code{data}, marking the
-cells to fill. A length-one logical is recycled.
-Default: \code{NULL}, which highlights nothing.}
+\item{highlight_color}{Colour to fill the highlighted cells with. The default, \code{NULL},
+is the colour that belongs to the \code{palette}.}
 
-\item{highlight_color}{Color to use to fill the background of a cell.}
+\item{graph_title}{Title, drawn at the top left. The default names the expression
+that was passed as \code{data}. \code{NULL} draws no title.}
 
-\item{graph_title}{Title to appear in the upper left hand corner of the graph.}
+\item{graph_subtitle}{Subtitle, drawn under the title. \code{NULL} (the default) describes
+the data: its full size, whatever part of it is drawn, and its class. \code{NA} or \code{""}
+draws no subtitle.}
 
-\item{graph_subtitle}{Subtitle to appear immediately under the graph title.
-\code{NULL} (the default) describes the data: its dimensions
-and its class. \code{NA} or \code{""} draws no subtitle; any other
-string is drawn as given. The default reports the
-dimensions of the data itself, not of the drawing, so an
-elided matrix still reports all of its rows.}
+\item{sigfig}{Significant digits to draw in full ink, from 1 to 15. Default: \code{3}. The
+whole part of a number is always complete, and its further digits are grey: \code{1234} ends
+in a grey \code{4}. Further decimals are rounded away: \code{3.14159} is drawn as \code{3.14}.}
 
-\item{sigfig}{Significant digits drawn in black. Digits past the
-\code{sigfig}-th are drawn in grey; nothing is discarded.
-Must be in \code{1:15}.}
+\item{subtle_digits}{Which digits to draw in grey: \code{"insignificant"} (the default) for
+all that come after the first \code{sigfig}, \code{"rounded"} for those of numbers that
+had to be rounded, or \code{"none"}.}
 
-\item{subtle_digits}{Which digits are drawn grey. \code{"insignificant"} (the
-default) greys everything past the \code{sigfig}-th
-significant digit; \code{"rounded"} greys only digits the
-rendering actually lost; \code{"none"} draws everything black.}
+\item{max_chars}{Longest a string may be before it is cut short. Default: \code{12}.}
 
-\item{max_chars}{Strings longer than this are truncated with an ellipsis.}
+\item{max_rows, max_cols}{Most rows and columns to draw before the middle is left out.
+Defaults: \code{20} and \code{15}. A note under the picture says how many are hidden. The
+choice depends on the size of the data alone, so a matrix is cut the same way on
+every device.}
 
-\item{max_rows, max_cols}{Elide the middle of the matrix when it has more rows
-or columns than this. The decision is made on the
-dimensions alone, with no device consulted, so the same
-object elides the same way on every device.}
+\item{show_all}{Draw every cell, however small the text becomes. Default: \code{FALSE}.}
 
-\item{show_all}{Draw every cell, however small the text becomes. Warns
-when the text falls below the legibility floor.}
+\item{fontsize}{Text size in points. \code{NULL} (the default) fits the text to the device,
+with a warning when it comes out smaller than 5 points. See \code{\link[=paint_size]{paint_size()}} for the
+size of device that a picture needs.}
 
-\item{fontsize}{Font size in points. \code{NULL} (the default) fits the text
-to the device.}
+\item{family}{Font family. Default: \code{"mono"}.}
 
-\item{family}{Font family. \code{"mono"} by default.}
+\item{palette}{Colours to draw with: \code{"mint"}, \code{"slate"}, \code{"warm"} or \code{"classic"}, or a
+named list with a colour for each of \code{value}, \code{na}, \code{special}, \code{insig}, \code{label},
+\code{label2}, \code{grid}, \code{outline}, \code{bg} and \code{highlight}. \code{NULL} (the default) uses
+\code{getOption("paintr.palette")}, or \code{"mint"} if that is not set.}
 
-\item{palette}{Colour palette for the drawing. One of \code{"mint"} (the
-default), \code{"slate"}, \code{"warm"}, or \code{"classic"} (the
-original look). Defaults to the \code{"paintr.palette"}
-option when unset. A named list of colours is also
-accepted.}
+\item{show_dimnames}{Which of the matrix's \code{dimnames()} to draw: \code{"all"} (the
+default), \code{"row"}, \code{"column"} or \code{"none"}. An axis without names draws nothing.
+\code{show_indices = "row"} and \code{"column"} take the place of the names on that side.}
 
-\item{show_dimnames}{Which of the matrix's \code{dimnames()} to draw. A character
-vector, because \code{dimnames()} is a \emph{list} with one slot
-per axis: \code{"none"}, \code{"row"}, \code{"column"}, or \code{"all"}
-(the default). \code{c("row", "column")} is the same as
-\code{"all"}, and an axis with no names draws no lane.
+\item{max_name_chars}{Longest a column name may be before it is cut short. Default:
+\code{8}. Every column of a matrix is as wide as the widest, so one long name widens them
+all. Row names have a margin of their own and are cut short at \code{max_chars}.}
 
-An index lane the caller asks for \strong{wins} the axis it names: with
-\code{show_indices = "row"} the row lane draws \verb{[1, ]}, not the row names. To see
-both a name and an accessor, ask for \code{show_indices = "cell"} -- the cell index
-is drawn \emph{inside} the cell, so it composes with the names rather than
-competing for their lane.}
-
-\item{max_name_chars}{Longest a \emph{column} name may be drawn before it is
-truncated. Default: \code{8}. A matrix is one formatting unit,
-so every column of it is as wide as the widest: a long
-column name widens every cell in the picture. Row names
-sit in a gutter of their own, cost the values nothing, and
-are truncated at \code{max_chars} instead.}
-
-\item{highlight_rows, highlight_columns, highlight_locations}{Shorthand for
-\code{highlight_area}: instead of building a mask, name the
-rows, columns, or cell locations to fill and the mask is
-built for you with \code{\link[=highlight_data]{highlight_data()}}. So
-\code{highlight_rows = 1} is exactly
-\code{highlight_area = highlight_rows(data, 1)}, and the object
-need not be named twice. Give several at once to fill
-their union. Supplying \code{highlight_area} together with any
-of these is an error. Default: \code{NULL}.}
+\item{highlight_rows, highlight_columns, highlight_locations}{A shorter way to write
+\code{highlight_area}: the rows, columns or cells to fill, given as \code{\link[=highlight_data]{highlight_data()}}
+takes them. \code{highlight_rows = 1} fills the first row. Used together, they fill every
+cell that any of them selects. They cannot be combined with \code{highlight_area}.}
 }
 \value{
-\code{paint_matrix()} invisibly returns the resolved cell table: a list with the
-components \code{cells}, \code{fontsize}, \code{floored}, \code{u}, \code{x0}, \code{y0}, \code{usr}, \code{pin},
-\code{graph_title}, \code{graph_subtitle}, and -- only when the drawing elides -- \code{note}.
-\code{graph_title} and \code{graph_subtitle} are the chrome as it was actually drawn, so
-\code{graph_subtitle} is the resolved default rather than the \code{NULL} that was passed
-in. \code{note} holds the "# N more rows/columns" string and is present only when the
-drawing elides; it is absent otherwise.
+\code{paint_matrix()} returns a description of the picture it drew, invisibly. It is a list
+with the table of drawn \code{cells}, the \code{fontsize} in points, whether that was \code{floored}
+(smaller than the 5 points that are easy to read), the height of a row \code{u} and the
+corner of the drawing \code{x0} and \code{y0} in inches, the device's \code{usr} and \code{pin}, and the
+\code{graph_title}, \code{graph_subtitle} and \code{note} as they were drawn. There is no \code{note} when
+nothing was left out.
+
 \code{gpaint_matrix()} returns a \code{ggplot} object.
 }
 \description{
-Generate a graph showing the contents of a matrix.
+\code{paint_matrix()} draws a matrix with base graphics, on the current device.
+\code{gpaint_matrix()} draws the same picture as a \code{ggplot} object.
 }
 \details{
-\code{paint_matrix()} draws on the current base graphics device.
-\code{gpaint_matrix()} returns a \code{ggplot} object.
-}
-\section{The ggplot object is a shell}{
+A matrix holds one type of data, so it is formatted as one block: the same value
+looks the same in every cell, and one very large number switches the whole matrix to
+scientific notation.
 
-\code{gpaint_matrix()} returns a real \code{ggplot} object -- \code{+ theme()}, \code{ggsave()},
-\code{print()} and knitr chunks all work -- but its panel is drawn \emph{entirely} by a
-custom grid grob, held in a single \code{annotation_custom()} over a meaningless
-\verb{0..1} coordinate system. There is no \code{aes()}, no geom and no scale carrying
-any meaning, so:
+A picture is a plot like any other. Put several on a page with \code{par(mfrow = )} or
+\code{\link[graphics:layout]{graphics::layout()}}.
+}
+\section{How to read a picture}{
+
+Every value is where it is in the matrix. A missing value is red. Digits after the first
+\code{sigfig} are grey. The labels are code: with the name of the matrix in front of it,
+\verb{[1, ]} gets a row, \verb{[, 2]} gets a column and \verb{[2, 2]} gets a value.
+
+\if{html}{\figure{diagram-read.svg}{options: width="600" alt="A matrix with two rows and three columns, with a note on each part. The label beside the first row, [1, ], is code that gets the whole row. The label above the second column, [, 2], gets the whole column. The label in a cell, [2, 2], gets the value. The filled cells are the ones that were highlighted, here row 1. The missing value is red. The digits after the first three are grey."}}
+
+\if{html}{\figure{diagram-labels.svg}{options: width="600" alt="Three pictures of the same matrix. In the first, the label [1, ] beside the first row has an outline and the whole row is filled. In the second, the label [, 2] above the second column has an outline and the whole column is filled. In the third, the label [2, 3] in the last cell has an outline and only that cell is filled."}}
+}
+
+\section{Data that is too big}{
+
+When there are more rows than \code{max_rows}, or more columns than \code{max_cols}, the first and
+the last ones are drawn, and dots stand for the rest. \code{show_all = TRUE} draws everything.
+\code{\link[=paint_size]{paint_size()}} tells how large the device then has to be.
+
+\if{html}{\figure{diagram-elide.svg}{options: width="600" alt="On the left is a matrix with 12 rows and 8 columns. The cells in its four corners are filled. On the right is what is drawn of it with max_rows = 5 and max_cols = 5: only the cells from the corners, with a row and a column of dots between them. The note below says 8 more rows, 4 more columns."}}
+}
+
+\section{Adding to the ggplot2 version}{
+
+The result is a real \code{ggplot} object, so \code{+ theme()}, \code{+ labs()}, \code{ggsave()} and knitr
+chunks work as usual. The cells are not geoms, though. They are one custom drawing,
+because their text is fitted to the device at the moment it is drawn, and each number
+is drawn in two colours. So:
 \itemize{
-\item \code{ggplot_build()} sees an empty layer.
-\item \verb{+ scale_fill_*()}, \verb{+ scale_x_*()} and friends have no effect on the drawing.
-Use \code{highlight_area} and \code{highlight_color} to fill cells.
-\item \code{+ geom_point()} would draw onto the \verb{0..1} coordinate system, not onto the
-cells.
+\item Scales have no effect on the cells. Use \code{highlight_area} and \code{highlight_color} to
+fill them.
+\item A geom added on top is placed on a plain 0 to 1 square, not on the cells.
 }
-
-This is not a shortcut around ggplot2. The cell text is fitted to the device at
-\emph{draw} time, which no geom can do, because a layer is built long before the
-device size is known; and every number is drawn as two spans in two colors,
-which \code{geom_text()} cannot do at all. A custom grob is the only mechanism that
-can do either.
 }
 
 \examples{
-# Base graphics
+scores <- matrix(c(10, 200, -30, 40, 500, 30, 90, -55, 10), nrow = 3)
+paint_matrix(scores)
 
-# Visualize a 3x3
-mat_3x3 = matrix(c(10, 200, -30, 40, 500, 30, 90, -55, 10), ncol = 3)
-paint_matrix(mat_3x3)
+# Label each cell with the expression that reaches it
+paint_matrix(scores, show_indices = "cell")
 
-# Show the cell indices
-paint_matrix(mat_3x3, show_indices = "cell")
+# Label the rows and columns, and highlight a row
+paint_matrix(scores, show_indices = c("row", "column"), highlight_rows = 2)
 
-# Character data renders as the strings it contains.
-paint_matrix(matrix(letters[1:6], nrow = 2))
+# Highlight the cells that meet a condition
+paint_matrix(scores, highlight_area = scores > 50)
 
-# A dimnamed matrix labels its rows and columns with its names, like print().
-mat_named = matrix(
+# Names are drawn when the matrix has them
+fuel <- matrix(
   c(21, 6, 22.8, 4), nrow = 2, byrow = TRUE,
   dimnames = list(c("Mazda", "Datsun"), c("mpg", "cyl"))
 )
-paint_matrix(mat_named)
+paint_matrix(fuel)
 
-# The name above the column, the accessor under the value: both at once.
-paint_matrix(mat_named, show_indices = "cell")
-
-# An index lane wins the axis it names.
-paint_matrix(mat_named, show_indices = "row")
-
-# Or draw no names at all.
-paint_matrix(mat_named, show_dimnames = "none")
-
-# Highlight a row
-mat_4x4 = matrix(seq_len(16), nrow = 4)
-paint_matrix(
-  mat_4x4, show_indices = "row",
-  highlight_area = highlight_rows(mat_4x4, rows = 1)
-)
-
-# Highlight values above 5
-mat_2x4 = matrix(round(rnorm(16, 5, 2), 2), ncol = 4)
-paint_matrix(mat_2x4, highlight_area = mat_2x4 > 2)
+# Names outside the cells, the full expression inside
+paint_matrix(fuel, show_indices = "cell")
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-# ggplot2 graphics ----
+# The same pictures with ggplot2
+gpaint_matrix(scores, show_indices = "cell")
 
-# Visualize a 3x3
-mat_3x3 = matrix(c(10, 200, -30, 40, 500, 30, 90, -55, 10), ncol = 3)
-gpaint_matrix(mat_3x3)
-
-# View the matrix without any highlighting
-gpaint_matrix(mat_3x3, highlight_area = FALSE)
-
-# Highlight a row
-mat_2x2 = matrix(c(1, 2, 3, 4), nrow = 2)
-mat_2x2_mask = matrix(c(TRUE, TRUE, FALSE, FALSE), nrow = 2)
-gpaint_matrix(mat_2x2, highlight_area = mat_2x2_mask)
-
-# Highlight values above 5
-mat_3x5 = matrix(round(rnorm(15, 5, 2), 2), ncol = 5)
-gpaint_matrix(mat_3x5, highlight_area = mat_3x5 > 2)
+gpaint_matrix(scores, highlight_area = scores > 50) +
+  ggplot2::labs(caption = "Scores above 50")
 \dontshow{\}) # examplesIf}
 }
 \seealso{

@@ -65,7 +65,8 @@ test_that("paint_list() refuses everything is_paint_list() refuses", {
 
 test_that("a datetime is refused rather than drawn as eleven ragged columns", {
   t <- as.POSIXlt("2026-07-14 12:00:00", tz = "UTC")
-  expect_length(unclass(t), 11L)
+  # Eleven since R 4.3, and nine before.
+  expect_gt(length(unclass(t)), 1L)
   with_null_pdf(expect_error(paint_list(t), "`list` type"))
 })
 
@@ -682,8 +683,8 @@ test_that("both backends draw the same gapped picture", {
   skip_if_not_installed("ggplot2")
   l <- list(a = 1:3, b = c("x", "y", "z"), c = c(TRUE, FALSE, NA))
 
-  # The cell table both backends consume carries the gap the same way, so the two
-  # cannot draw different pictures of it -- they share `list_prep()` and the resolve.
+  # The cell table that both backends consume carries the gap the same way, so the two
+  # cannot draw different pictures of it.
   grDevices::pdf(NULL, width = 7, height = 5)
   on.exit(grDevices::dev.off(), add = TRUE)
   expect_no_error(paint_list(l, gap = 0.5))

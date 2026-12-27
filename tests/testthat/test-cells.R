@@ -578,6 +578,42 @@ test_that("an AsIs list column still reaches paint_format.list()", {
   expect_equal(a$sig[a$kind == "value"], c("1.5", "2.5"))
 })
 
+test_that("a column that is a matrix or a data frame says what each of its rows is", {
+  # `aggregate()` makes such a column. The label of a cell in it gets a row, not a value.
+  ranges <- stats::aggregate(mpg ~ cyl, mtcars, range)
+  ranges$more <- data.frame(a = 1:3, b = 4:6, c = 7:9)
+  cells <- paint_cells(ranges)
+  v <- cells[cells$kind == "value", ]
+  expect_equal(v$sig[v$j == 1], c("4", "6", "8"))
+  expect_equal(v$sig[v$j == 2], rep("<dbl [1 x 2]>", 3))
+  expect_equal(v$sig[v$j == 3], rep("<df [1 x 3]>", 3))
+  expect_equal(dim(ranges[1, 2]), c(1L, 2L))
+
+  # With a single column, as `scale()` makes it, there is one value to a row.
+  scaled <- data.frame(x = 1:3)
+  scaled$z <- scale(scaled$x)
+  cells <- paint_cells(scaled)
+  expect_equal(cells$sig[cells$kind == "value" & cells$j == 2], c("-1", "0", "1"))
+})
+
+test_that("a column whose class makes one value of each row is drawn by that class", {
+  # The times of `survival::Surv()` are such a column: a matrix with a row for each value,
+  # of which `x[i]` gives rows.
+  methods <- list(
+    `[` = function(x, i, ...) structure(unclass(x)[i, , drop = FALSE], class = class(x)),
+    length = function(x) nrow(unclass(x)),
+    is.na = function(x) is.na(unclass(x)[, 1]),
+    format = function(x, ...) paste0(unclass(x)[, 1], ifelse(unclass(x)[, 2] == 1, "", "+"))
+  )
+  for (generic in names(methods)) {
+    registerS3method(generic, "paintr_times", methods[[generic]], envir = baseenv())
+  }
+  seen <- data.frame(id = 1:3)
+  seen$time <- structure(cbind(c(5, 8, 10), c(1, 0, 1)), class = "paintr_times")
+  cells <- paint_cells(seen)
+  expect_equal(cells$sig[cells$kind == "value" & cells$j == 2], c("5", "8+", "10"))
+})
+
 test_that("a vector paints as an n x 1 or a 1 x n grid", {
   v <- c(10, 20, 30)
 
@@ -686,7 +722,7 @@ test_that("paint_cells() refuses the impossible", {
   # A 3-D array is DRAWN now (`array_cells()`), so what stays refused is rank ONE:
   # it carries a `dim`, so it is not a vector, and it has no second axis, so it is
   # not a grid. It is the one shape between the two painters.
-  expect_error(paint_cells(array(1:3, 3L)), "one- and two-dimensional")
+  expect_error(paint_cells(array(1:3, 3L)), "one dimension")
   expect_silent(paint_cells(array(1:8, c(2, 2, 2))))
   # The hard ceiling holds even under show_all.
   expect_error(
@@ -1063,6 +1099,27 @@ expect_cell_index_hits_value <- function(x, ..., label = NULL) {
     )
   }
 }
+
+test_that("a cell label has a name only where the name gets that cell", {
+  labels <- function(x) {
+    cells <- paint_cells(x, show_indices = "cell")
+    cells$sig[cells$kind == "cellindex"]
+  }
+  # A name that is used twice gets the first of the two, and an empty one gets nothing.
+  repeated <- matrix(1:6, 3, dimnames = list(c("a", "b", "a"), c("x", "")))
+  expect_cell_index_hits_value(repeated, show_indices = "cell", label = "repeated")
+  expect_equal(
+    labels(repeated),
+    c('[1, "x"]', '["b", "x"]', '[3, "x"]', "[1, 2]", '["b", 2]', "[3, 2]")
+  )
+  # A quote or a backslash in a name is written as R reads it.
+  quoted <- matrix(1:2, 2, dimnames = list(c("a\"b", "c\\d"), NULL))
+  expect_cell_index_hits_value(quoted, show_indices = "cell", label = "quoted")
+  expect_equal(labels(quoted), c('["a\\"b", 1]', '["c\\\\d", 1]'))
+  # A line break would put half of the label into the cell below.
+  broken <- matrix(1:2, 2, dimnames = list(c("a\nb", "c"), NULL))
+  expect_equal(labels(broken), c("[1, 1]", '["c", 1]'))
+})
 
 test_that("EVERY matrix / data frame cell index runs AND returns the cell's value", {
   # The flagship regression: `mtcars`'s row names are longer than the 8-char name

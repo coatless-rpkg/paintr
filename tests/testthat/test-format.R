@@ -380,7 +380,7 @@ test_that("character columns truncate with an ASCII ellipsis", {
 
   expect_error(
     paint_format("abcdefghij", max_chars = 3L, ellipsis = "..."),
-    "wider than"
+    "at least 4"
   )
 })
 

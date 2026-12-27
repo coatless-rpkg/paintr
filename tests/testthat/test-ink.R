@@ -24,44 +24,13 @@
 # in print. It hits numerics HARDER than characters: a decimal-aligned block is
 # centred and the index is centred, so they overlap in x maximally.
 #
-# `bmp()` is the device because it writes an UNCOMPRESSED raster, so `readBin()` is
-# the whole decoder -- no `png` package, and no `dev.capture()`, which the macOS
-# png device does not implement.
-
-# Which rows of a BMP carry ink? Rows are counted from the TOP.
-bmp_ink_rows <- function(file) {
-  r <- readBin(file, "raw", file.size(file))
-  off <- readBin(r[11:14], "integer", 1L, size = 4L, endian = "little")
-  w <- readBin(r[19:22], "integer", 1L, size = 4L, endian = "little")
-  h <- readBin(r[23:26], "integer", 1L, size = 4L, endian = "little")
-  bpp <- readBin(r[29:30], "integer", 1L, size = 2L, signed = FALSE, endian = "little")
-  if (!bpp %in% c(24L, 32L)) {
-    return(NULL)
-  }
-  # A negative height means the rows are stored top-down.
-  top_down <- h < 0L
-  h <- abs(h)
-  stride <- floor((bpp * w + 31L) / 32L) * 4L
-
-  body <- r[(off + 1L):(off + stride * h)]
-  m <- matrix(body, nrow = stride)
-  # The colour bytes of each pixel are the first three of its group; the rest of
-  # the stride is alpha and padding, and white is 0xff in every channel.
-  per <- bpp %/% 8L
-  cols <- rep(seq_len(w) - 1L, each = 3L) * per + rep(1:3, times = w)
-  ink <- colSums(m[cols, , drop = FALSE] != as.raw(255L)) > 0
-
-  rows <- which(ink)
-  if (!top_down) {
-    rows <- h - rows + 1L
-  }
-  list(rows = rows, h = h)
-}
+# The pixels are read back with `read_bmp()`, from helper-bmp.R.
 
 # The TRUE ink span of a string, in inches, RELATIVE TO ITS ANCHOR, drawn by the
 # backend's own text primitive with the backend's own anchoring. Positive is above.
-ink_span <- function(s, pt, backend, family = "mono", res = 600,
-                     w_in = 12, h_in = 1.2) {
+ink_span <- function(s, pt, backend, family = "mono", res = 600, h_in = 1.2) {
+  # No glyph is wider than one em, so this much paper always holds the string.
+  w_in <- 0.4 + nchar(s) * pt / 72
   f <- tempfile(fileext = ".bmp")
   on.exit(unlink(f), add = TRUE)
 
@@ -94,13 +63,15 @@ ink_span <- function(s, pt, backend, family = "mono", res = 600,
   grDevices::dev.off()
   ok <- TRUE
 
-  z <- bmp_ink_rows(f)
-  if (is.null(z) || length(z$rows) == 0L) {
+  px <- read_bmp(f)
+  # Black text on white: one channel tells ink from paper.
+  rows <- which(rowSums(px[, , 1L] != 255L) > 0L)
+  if (length(rows) == 0L) {
     return(NULL)
   }
   c(
-    bottom = (z$h - max(z$rows)) / res - anchor,
-    top = (z$h - (min(z$rows) - 1L)) / res - anchor
+    bottom = (nrow(px) - max(rows)) / res - anchor,
+    top = (nrow(px) - (min(rows) - 1L)) / res - anchor
   )
 }
 
@@ -112,23 +83,6 @@ ink_span <- function(s, pt, backend, family = "mono", res = 600,
 glyph_envelope <- function(strings) {
   ch <- unique(unlist(strsplit(paste(strings, collapse = ""), "", fixed = TRUE)))
   paste(sort(ch[nzchar(ch)]), collapse = "")
-}
-
-can_raster <- function() {
-  f <- tempfile(fileext = ".bmp")
-  on.exit(unlink(f), add = TRUE)
-  ok <- tryCatch({
-    grDevices::bmp(f, width = 2, height = 2, units = "in", res = 50)
-    # `mai` first: the default margins do not fit on a canvas this small, and
-    # `plot.new()` would error with "figure margins too large" on a device that is
-    # working perfectly well.
-    graphics::par(mai = c(0, 0, 0, 0))
-    graphics::plot.new()
-    graphics::text(0.5, 0.5, "Mg")
-    grDevices::dev.off()
-    TRUE
-  }, error = function(e) FALSE)
-  isTRUE(ok) && file.exists(f) && !is.null(bmp_ink_rows(f))
 }
 
 # ---------------------------------------------------------------------------
@@ -178,7 +132,7 @@ ink_cases <- function() {
 
 test_that("the value's TRUE INK never strikes through its index -- BOTH backends", {
   skip_on_cran()
-  skip_if_not(can_raster(), "no readable bmp device")
+  skip_if_not(can_read_bmp(), "no readable bmp device")
 
   opts <- paint_opts(family = "mono")
 
@@ -238,7 +192,7 @@ test_that("base and grid put the same ink in the same place", {
   # closures agreeing with each other. If these two ever diverge, the package is
   # drawing two different pictures from one cell table.
   skip_on_cran()
-  skip_if_not(can_raster(), "no readable bmp device")
+  skip_if_not(can_read_bmp(), "no readable bmp device")
 
   for (s in c("Mg", "[1, 1]", "-123.4", "[10, 10]")) {
     b <- ink_span(s, 16, "base")
@@ -254,7 +208,7 @@ test_that("the ink of `[i, j]` really is taller than the ascent the fit was usin
   # The ROOT CAUSE, asserted as a number, so that a future edit that quietly goes
   # back to fitting the pair on `strheight()` has to argue with this.
   skip_on_cran()
-  skip_if_not(can_raster(), "no readable bmp device")
+  skip_if_not(can_read_bmp(), "no readable bmp device")
 
   pt <- 24
   em <- pt / 72
@@ -263,8 +217,11 @@ test_that("the ink of `[i, j]` really is taller than the ascent the fit was usin
   skip_if(is.null(ink), "no ink captured")
   ink_h <- ink[["top"]] - ink[["bottom"]]
 
-  grDevices::bmp(tempfile(fileext = ".bmp"), width = 4, height = 4,
-                 units = "in", res = 72)
+  # The same resolution the ink was drawn at. R's graphics engine remembers the
+  # height of an "M" by the address of its device, so a new device that reuses a
+  # closed one's memory can answer with the old one's resolution.
+  grDevices::bmp(tempfile(fileext = ".bmp"), width = 2, height = 2,
+                 units = "in", res = 600)
   on.exit(grDevices::dev.off(), add = TRUE)
   graphics::plot.new()
   ascent <- measure_base("mono")$h(height_ref, pt)[[1L]]

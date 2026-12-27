@@ -2,7 +2,7 @@
 % Please edit documentation in R/size.R
 \name{paint_size}
 \alias{paint_size}
-\title{The device size a data structure needs}
+\title{How large a device a picture needs}
 \usage{
 paint_size(
   data,
@@ -14,55 +14,48 @@ paint_size(
 )
 }
 \arguments{
-\item{data}{A vector, matrix, or data frame.}
+\item{data}{What you want to draw: a vector, matrix, data frame, list or array.}
 
-\item{...}{Any shape-affecting painter argument -- for example
-\code{show_indices}, \code{summarise}, \code{show_all}, \code{layout}, \code{max_rows}, \code{max_cols},
-\code{max_slices}, \code{sigfig}, \code{max_chars}, \code{show_names}, \code{show_types},
-\code{show_dimnames}, \code{max_name_chars}, \code{name_align}, \code{type_align}, or a list's
-\code{gap}. These are passed to the cell builder, so the estimate matches what the
-painter would draw.}
+\item{...}{The arguments that you will give to the painter, if they change what is
+drawn: \code{show_indices}, \code{show_all}, \code{max_rows}, \code{layout}, \code{summarise} and so on.}
 
-\item{min_pt}{The legibility floor, in points. The returned size is the one
-that puts the fitted text exactly here.}
+\item{min_pt}{The font size to aim for, in points. Default: \code{5}, the size below which
+the painters warn.}
 
-\item{family}{Font family. Only its metrics matter, and \code{measure_mono()} is
-used for all of them, so this argument currently changes nothing; it is
-present so the signature matches the painters'.}
+\item{family}{Has no effect. The size is always worked out for a monospaced font.}
 
-\item{units}{\code{"in"}, \code{"cm"}, or \code{"px"}.}
+\item{units}{Units of the result: \code{"in"} (the default), \code{"cm"} or \code{"px"}.}
 
-\item{dpi}{Pixels per inch, used only when \code{units = "px"}.}
+\item{dpi}{Pixels per inch, for \code{units = "px"}. Default: \code{96}.}
 }
 \value{
-A named numeric vector, \code{c(width = , height = )}. Inches and
-centimetres are rounded up to a tenth; pixels are rounded up to a whole
-pixel.
+A named vector with the \code{width} and \code{height}. They are rounded up, to a tenth of
+an inch or centimetre, or to a whole pixel.
 }
 \description{
-How big the graphics device has to be for \code{\link[=paint_matrix]{paint_matrix()}} and friends to draw
-\code{data} at the legibility floor. Opens no device and reads no device, so it
-works in a fresh session with nothing plotted -- which is the whole point, since
-the situation it exists for is "the device I have is too small".
+\code{paint_size()} gives the size of device at which the text of a picture comes out just
+large enough to read easily. It is meant for data that is too large for the device you
+have. It does not open a device or change one.
 }
 \details{
-The answer is a lower bound: at exactly this size the text lands on \code{min_pt},
-so round up in practice.
+The result is the smallest size that works, so round it up. Text in another font than a
+monospaced one can need a little more or less.
 }
 \examples{
-# How large a device does a 20x20 matrix need, drawn in full?
+# How large a device does a 20 by 20 matrix need, drawn in full?
 paint_size(matrix(1:400, nrow = 20), show_all = TRUE)
 
-# The same question in pixels, for a png() at 96 dpi.
+# In pixels
 paint_size(iris, show_all = TRUE, units = "px")
 
-# The answer is in inches by default, so it can be pasted straight into a
-# device call or a knitr chunk header (fig.width, fig.height).
-s <- paint_size(iris, show_all = TRUE)
-s
-# png("iris.png", width = s[["width"]], height = s[["height"]],
-#     units = "in", res = 96)
+# In inches, the result fits straight into a call that opens a device
+size <- paint_size(iris, show_all = TRUE)
+file <- tempfile(fileext = ".pdf")
+pdf(file, width = size[["width"]], height = size[["height"]])
+paint_data_frame(iris, show_all = TRUE)
+invisible(dev.off())
 
+# For a chunk in a document, give the two numbers as `fig.width` and `fig.height`.
 }
 \seealso{
 Other painters:

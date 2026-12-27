@@ -5,13 +5,13 @@
 \alias{gpaint_data_frame}
 \alias{paint_df}
 \alias{gpaint_df}
-\title{Visualize Data Inside of a Data Frame}
+\title{Draw a data frame, with the name and type of each column}
 \usage{
 paint_data_frame(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -37,7 +37,7 @@ gpaint_data_frame(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -63,7 +63,7 @@ paint_df(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -89,7 +89,7 @@ gpaint_df(
   data,
   show_indices = "none",
   highlight_area = NULL,
-  highlight_color = "lemonchiffon",
+  highlight_color = NULL,
   graph_title = paste0("Data Object: ", deparse(substitute(data))),
   graph_subtitle = NULL,
   sigfig = 3L,
@@ -112,177 +112,127 @@ gpaint_df(
 )
 }
 \arguments{
-\item{data}{An object that has the class of \code{data.frame}.}
+\item{data}{A data frame.}
 
-\item{show_indices}{Display indices based on location. A character vector,
-so several kinds of index can be asked for at once.
-Values are:
-\code{"none"}: no indices, \code{"cell"}: matrix cell indices \verb{[i, j]},
-\code{"row"}: row indices \verb{[i, ]} to the left of the matrix,
-\code{"column"}: column indices \verb{[, j]} above the matrix, and
-\code{"all"}: row, column, and cell indices together.
-Default: \code{"none"}.
+\item{show_indices}{Which index labels to draw: \code{"none"} (the default), \code{"row"} for
+\verb{[1, ]} beside each row, \code{"column"} for \verb{[, 1]} above each column, \code{"cell"} for
+\verb{[1, 1]} inside each cell, or \code{"all"} for all three. Ask for several at once with a
+vector, such as \code{c("row", "column")}. Each label is the expression to type after the
+name of the data frame to reach what it labels. Inside a cell, a row with a name of at
+most 8 characters goes by it, as in \verb{["Mazda", 1]}. A column goes by its number,
+because its name is above it.}
 
-Each value switches on its own lane, so \code{c("row", "column")} draws the row
-\emph{and} the column indices but no cell indices, and \code{"all"} is the same as
-\code{c("cell", "row", "column")}. Combining \code{"none"} with anything else is
-contradictory, and the other values win: \code{c("none", "row")} draws row
-indices. An unknown value is an error, not a silent no-op.}
+\item{highlight_area}{Which cells to fill: a logical matrix the same shape as \code{data},
+from \code{\link[=highlight_data]{highlight_data()}} or from a comparison such as \code{data > 5}. A single \code{TRUE} or
+\code{FALSE} applies to every cell, and \code{NA} counts as \code{FALSE}. \code{NULL} (the default)
+fills nothing.}
 
-\item{highlight_area}{Logical matrix the same shape as \code{data}, marking the
-cells to fill. A length-one logical is recycled.
-Default: \code{NULL}, which highlights nothing.}
+\item{highlight_color}{Colour to fill the highlighted cells with. The default, \code{NULL},
+is the colour that belongs to the \code{palette}.}
 
-\item{highlight_color}{Color to use to fill the background of a cell.}
+\item{graph_title}{Title, drawn at the top left. The default names the expression
+that was passed as \code{data}. \code{NULL} draws no title.}
 
-\item{graph_title}{Title to appear in the upper left hand corner of the graph.}
+\item{graph_subtitle}{Subtitle, drawn under the title. \code{NULL} (the default) describes
+the data: its full size, whatever part of it is drawn, and its class. \code{NA} or \code{""}
+draws no subtitle.}
 
-\item{graph_subtitle}{Subtitle to appear immediately under the graph title.
-\code{NULL} (the default) describes the data: its dimensions
-and its class. \code{NA} or \code{""} draws no subtitle; any other
-string is drawn as given. The default reports the
-dimensions of the data itself, not of the drawing, so an
-elided matrix still reports all of its rows.}
+\item{sigfig}{Significant digits to draw in full ink, from 1 to 15. Default: \code{3}. The
+whole part of a number is always complete, and its further digits are grey: \code{1234} ends
+in a grey \code{4}. Further decimals are rounded away: \code{3.14159} is drawn as \code{3.14}.}
 
-\item{sigfig}{Significant digits drawn in black. Digits past the
-\code{sigfig}-th are drawn in grey; nothing is discarded.
-Must be in \code{1:15}.}
+\item{subtle_digits}{Which digits to draw in grey: \code{"insignificant"} (the default) for
+all that come after the first \code{sigfig}, \code{"rounded"} for those of numbers that
+had to be rounded, or \code{"none"}.}
 
-\item{subtle_digits}{Which digits are drawn grey. \code{"insignificant"} (the
-default) greys everything past the \code{sigfig}-th
-significant digit; \code{"rounded"} greys only digits the
-rendering actually lost; \code{"none"} draws everything black.}
+\item{max_chars}{Longest a string may be before it is cut short. Default: \code{12}.}
 
-\item{max_chars}{Strings longer than this are truncated with an ellipsis.}
+\item{max_rows, max_cols}{Most rows and columns to draw before the middle is left out.
+Defaults: \code{10} and \code{10}. A note under the picture says how many are hidden.}
 
-\item{max_rows, max_cols}{Elide the middle of the data frame when it has more
-rows or columns than this. Default: \code{10}, because a data
-frame's columns are wide.}
+\item{show_all}{Draw every cell, however small the text becomes. Default: \code{FALSE}.}
 
-\item{show_all}{Draw every cell, however small the text becomes. Warns
-when the text falls below the legibility floor.}
+\item{fontsize}{Text size in points. \code{NULL} (the default) fits the text to the device,
+with a warning when it comes out smaller than 5 points. See \code{\link[=paint_size]{paint_size()}} for the
+size of device that a picture needs.}
 
-\item{fontsize}{Font size in points. \code{NULL} (the default) fits the text
-to the device.}
+\item{family}{Font family. Default: \code{"mono"}.}
 
-\item{family}{Font family. \code{"mono"} by default.}
+\item{palette}{Colours to draw with: \code{"mint"}, \code{"slate"}, \code{"warm"} or \code{"classic"}, or a
+named list with a colour for each of \code{value}, \code{na}, \code{special}, \code{insig}, \code{label},
+\code{label2}, \code{grid}, \code{outline}, \code{bg} and \code{highlight}. \code{NULL} (the default) uses
+\code{getOption("paintr.palette")}, or \code{"mint"} if that is not set.}
 
-\item{palette}{Colour palette for the drawing. One of \code{"mint"} (the
-default), \code{"slate"}, \code{"warm"}, or \code{"classic"} (the
-original look). Defaults to the \code{"paintr.palette"}
-option when unset. A named list of colours is also
-accepted.}
+\item{show_types}{Draw the type of each column, such as \verb{<dbl>} or \verb{<chr>}? Default:
+\code{TRUE}.}
 
-\item{show_types}{Draw the type-tag row (\verb{<dbl>}, \verb{<chr>}, ...) under the
-column names. Default: \code{TRUE}.}
+\item{show_names}{Draw the column names? Default: \code{TRUE}.}
 
-\item{show_names}{Draw the column-name row. Default: \code{TRUE}.}
+\item{show_rownames}{Draw the row names, in a margin on the left? \code{NULL} (the default)
+draws them when the data frame has names of its own. \code{mtcars} does (\code{"Mazda RX4"}),
+\code{iris} does not. The margin is a reminder that a row name is not a column:
+\code{mtcars$name} is \code{NULL}. \code{show_indices = "row"} takes their place.}
 
-\item{show_rownames}{Draw the row names, in a gutter to the left of the frame.
-\code{NULL} (the default) draws them when the frame has names
-of its own: \code{mtcars} does ("Mazda RX4"), and \code{iris} does
-not -- a gutter of \verb{1, 2, 3} is the row's position, not
-data about it. \code{TRUE} draws whatever \code{rownames()} returns;
-\code{FALSE} draws nothing.
+\item{name_align, type_align}{Where the column names and the types sit over their
+column: \code{"center"} (the default), \code{"left"} or \code{"right"}. The values keep an alignment
+of their own: numbers line up on the decimal point, text on the left.}
 
-The gutter is what teaches the classic confusion: the car's name is \strong{not} a
-column of \code{mtcars}, which is why \code{mtcars$name} is \code{NULL}. \code{show_indices = "row"}
-wins the same lane, and draws \verb{[1, ]} instead.}
-
-\item{name_align}{How the column names sit over their column: \code{"center"}
-(the default), \code{"left"} or \code{"right"}.}
-
-\item{type_align}{How the type tags sit over their column: \code{"center"}
-(the default), \code{"left"} or \code{"right"}. Independent of
-\code{name_align}.
-
-\if{html}{\out{<div class="sourceCode">}}\preformatted{                   Both control the label lanes *only*. The values keep
-                   their own alignment whatever the labels are told to do:
-                   a numeric column stays anchored on its decimal point, a
-                   character column stays left, a logical column stays
-                   right.
-}\if{html}{\out{</div>}}}
-
-\item{highlight_rows, highlight_columns, highlight_locations}{Shorthand for
-\code{highlight_area}: instead of building a mask, name the
-rows, columns, or cell locations to fill and the mask is
-built for you with \code{\link[=highlight_data]{highlight_data()}}. So
-\code{highlight_rows = 1} is exactly
-\code{highlight_area = highlight_rows(data, 1)}, and the object
-need not be named twice. Give several at once to fill
-their union. Supplying \code{highlight_area} together with any
-of these is an error. Default: \code{NULL}.}
+\item{highlight_rows, highlight_columns, highlight_locations}{A shorter way to write
+\code{highlight_area}: the rows, columns or cells to fill, given as \code{\link[=highlight_data]{highlight_data()}}
+takes them. \code{highlight_rows = 1} fills the first row. Used together, they fill every
+cell that any of them selects. They cannot be combined with \code{highlight_area}.}
 }
 \value{
-\code{paint_data_frame()} invisibly returns the resolved cell table. See
-\code{\link[=paint_matrix]{paint_matrix()}} for its components.
-\code{gpaint_data_frame()} returns a \code{ggplot} object.
+\code{paint_data_frame()} returns a description of the picture it drew, invisibly. See
+\code{\link[=paint_matrix]{paint_matrix()}} for what is in it. \code{gpaint_data_frame()} returns a \code{ggplot} object.
 }
 \description{
-Generate a graph showing the contents of a data frame.
+\code{paint_data_frame()} draws a data frame with base graphics, on the current device.
+\code{gpaint_data_frame()} draws the same picture as a \code{ggplot} object. \code{paint_df()} and
+\code{gpaint_df()} are shorter names for the two.
 }
 \details{
-\code{paint_data_frame()} draws on the current base graphics device.
-\code{gpaint_data_frame()} returns a \code{ggplot} object. \code{paint_df()} and \code{gpaint_df()}
-are aliases.
+Each column is formatted on its own, because the columns of a data frame are separate
+variables: a very large number in one column does not switch the others to scientific
+notation. A matrix is one variable, and is formatted as one block.
 
-Each column is its own formatting unit, because a data frame's columns are
-independent variables: a \code{1e15} in one column will not flip another column into
-scientific notation. (A matrix is the opposite -- one unit for the whole thing,
-so that the same value looks identical in every cell.)
+A column can have more in a row than one value: it can be a list, or a matrix, as
+\code{aggregate()} makes it. A cell of such a column says what is in it, like \verb{<int [3]>} or
+\verb{<dbl [1 x 2]>}.
 }
-\section{The ggplot object is a shell}{
+\section{Adding to the ggplot2 version}{
 
-\code{gpaint_data_frame()} returns a real \code{ggplot} object -- \code{+ theme()}, \code{ggsave()},
-\code{print()} and knitr chunks all work -- but its panel is drawn \emph{entirely} by a
-custom grid grob, held in a single \code{annotation_custom()} over a meaningless
-\verb{0..1} coordinate system. There is no \code{aes()}, no geom and no scale carrying
-any meaning, so:
+The result is a real \code{ggplot} object, so \code{+ theme()}, \code{+ labs()}, \code{ggsave()} and knitr
+chunks work as usual. The cells are not geoms, though. They are one custom drawing,
+because their text is fitted to the device at the moment it is drawn, and each number
+is drawn in two colours. So:
 \itemize{
-\item \code{ggplot_build()} sees an empty layer.
-\item \verb{+ scale_fill_*()}, \verb{+ scale_x_*()} and friends have no effect on the drawing.
-Use \code{highlight_area} and \code{highlight_color} to fill cells.
-\item \code{+ geom_point()} would draw onto the \verb{0..1} coordinate system, not onto the
-cells.
+\item Scales have no effect on the cells. Use \code{highlight_area} and \code{highlight_color} to
+fill them.
+\item A geom added on top is placed on a plain 0 to 1 square, not on the cells.
 }
-
-This is not a shortcut around ggplot2. The cell text is fitted to the device at
-\emph{draw} time, which no geom can do, because a layer is built long before the
-device size is known; and every number is drawn as two spans in two colors,
-which \code{geom_text()} cannot do at all. A custom grob is the only mechanism that
-can do either.
 }
 
 \examples{
-# Base graphics
+flowers <- head(iris, 5)
+paint_data_frame(flowers)
 
-paint_data_frame(head(iris, 5))
+# Highlight a column by name
+paint_data_frame(flowers, highlight_columns = "Sepal.Width")
 
-# The type row can be turned off.
-paint_data_frame(head(mtcars, 4), show_types = FALSE)
+# Label the rows and columns with the expressions that reach them
+paint_data_frame(flowers, show_indices = c("row", "column"))
 
-# The two label lanes align independently. The values do not move.
-paint_data_frame(head(iris, 5), name_align = "left", type_align = "right")
-
-# A frame with row names of its own draws them in a gutter: the car's name is
-# not a column of mtcars, which is why `mtcars$name` is NULL. iris has no such
-# names, and draws no gutter -- a lane of 1, 2, 3 is a position, not data.
+# Row names are drawn when the data frame has its own
 paint_data_frame(head(mtcars, 4))
 
-# Long frames elide their middle and say so.
+# A long data frame leaves out its middle, and says so
 paint_data_frame(iris)
-
-# Highlight a column by name.
-paint_data_frame(
-  head(iris, 5),
-  highlight_area = highlight_columns(head(iris, 5), "Sepal.Width")
-)
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-# ggplot2 graphics ----
+# The same pictures with ggplot2
+gpaint_data_frame(flowers)
 
-gpaint_data_frame(head(iris, 5))
-
-gpaint_df(head(mtcars, 4))
+gpaint_df(head(mtcars, 4), show_types = FALSE)
 \dontshow{\}) # examplesIf}
 }
 \seealso{

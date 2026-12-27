@@ -63,7 +63,7 @@ test_that("resolve_palette() rejects an unknown name", {
   expect_error(resolve_palette(c("mint", "slate")), "palette")
 })
 
-test_that("resolve_palette() accepts a custom list and defaults header/rule", {
+test_that("resolve_palette() accepts a custom list and defaults header", {
   custom <- list(
     value = "#111111", na = "#ff0000", special = "#0000ff",
     insig = "#cccccc", label = "#666666", label2 = "#999999",
@@ -72,9 +72,7 @@ test_that("resolve_palette() accepts a custom list and defaults header/rule", {
   )
   got <- resolve_palette(custom)
   expect_identical(got$value, "#111111")
-  # A custom list need not carry `header`/`rule`: the band falls back to the grid
-  # tint and `rule` to the outline, so neither role forces every list to grow.
-  expect_identical(got$rule, custom$outline)
+  # A custom list need not carry `header`: the band falls back to the grid tint.
   expect_identical(got$header, custom$grid)
 
   # A list missing a required role is refused, and the message names the role.
@@ -191,4 +189,76 @@ test_that("the resolved colours are identical whichever backend resolves them", 
   expect_identical(base$ink, grid$ink)
   expect_identical(base$border, grid$border)
   expect_identical(base$fill, grid$fill)
+})
+
+# ---------------------------------------------------------------------------
+# the highlight colour
+# ---------------------------------------------------------------------------
+
+# The fill behind the marked cells of a picture that was really drawn.
+drawn_highlight <- function(painter, data, ...) {
+  local_null_pdf()
+  cells <- painter(data, highlight_area = TRUE, ...)$cells
+  unique(cells$fill[cells$kind == "value"])
+}
+
+highlightable <- list(
+  list(paint_vector, 1:3),
+  list(paint_matrix, matrix(1:4, 2)),
+  list(paint_data_frame, data.frame(a = 1:2, b = 3:4)),
+  list(paint_list, list(a = 1:2, b = 3)),
+  list(paint_array, array(1:8, c(2, 2, 2)))
+)
+
+test_that("without a highlight colour, the palette's own is drawn", {
+  for (p in highlightable) {
+    expect_identical(drawn_highlight(p[[1]], p[[2]], palette = "mint"), "#CFF0E2")
+    expect_identical(drawn_highlight(p[[1]], p[[2]], palette = "classic"), "lemonchiffon")
+    expect_identical(
+      drawn_highlight(p[[1]], p[[2]], palette = "mint", highlight_color = NULL), "#CFF0E2"
+    )
+  }
+})
+
+test_that("a highlight colour the caller names is drawn as it is", {
+  # `"lemonchiffon"` and `"white"` are also the names the cell table uses for "the
+  # highlight" and "the background", which a palette replaces.
+  rgb_of <- function(x) unname(grDevices::col2rgb(x, alpha = TRUE)[, 1])
+  for (p in highlightable) {
+    for (colour in c("lemonchiffon", "white", "gold", "#FFD700", "#FFD70080", "transparent")) {
+      for (palette in c("mint", "warm", "classic")) {
+        got <- drawn_highlight(p[[1]], p[[2]], palette = palette, highlight_color = colour)
+        expect_equal(rgb_of(got), rgb_of(colour), info = paste(colour, palette))
+      }
+    }
+  }
+})
+
+test_that("a highlight colour that R does not know is an error that says so", {
+  expect_error(paint_vector(1:3, highlight_color = "lemon chiffon pie"), "`highlight_color`")
+})
+
+test_that("no highlight colour at all leaves the marked cells without a fill", {
+  # To base graphics 0 is the colour behind the plot, so nothing is seen of it either.
+  for (none in list(NA, 0)) {
+    expect_identical(
+      drawn_highlight(paint_vector, 1:3, highlight_color = none), NA_character_
+    )
+  }
+})
+
+test_that("a custom palette with a colour that R does not know is refused by its role", {
+  pal <- resolve_palette("mint")
+  # No colour at all is a choice, and so is 0, the colour behind the plot.
+  for (none in list(NA, 0)) {
+    expect_no_error(resolve_palette(utils::modifyList(pal, list(bg = none))))
+  }
+  expect_error(
+    resolve_palette(utils::modifyList(pal, list(na = "notacolour", grid = "gird"))),
+    "`palette`.*na, grid"
+  )
+  expect_error(
+    resolve_palette(utils::modifyList(pal, list(value = c("red", "blue")))),
+    "`palette`.*value"
+  )
 })

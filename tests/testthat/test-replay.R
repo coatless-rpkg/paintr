@@ -23,60 +23,7 @@
 # replayed base plot is identical to one drawn directly onto the replay device, for
 # every painter, both alignments, and with and without a highlight.
 #
-# `bmp()` is the device because it writes an UNCOMPRESSED raster, so `readBin()` is
-# the whole decoder -- no `png` package, no `dev.capture()`. The same choice
-# `test-ink.R` makes.
-
-# Read a BMP as an [h, w, 3] integer array of R, G, B. Rows count from the TOP.
-# Handles the 24bpp packed form `grDevices::bmp()` writes.
-read_bmp_rgb <- function(file) {
-  r <- readBin(file, "raw", file.size(file))
-  off <- readBin(r[11:14], "integer", 1L, size = 4L, endian = "little")
-  w <- readBin(r[19:22], "integer", 1L, size = 4L, endian = "little")
-  h <- readBin(r[23:26], "integer", 1L, size = 4L, endian = "little")
-  bpp <- readBin(r[29:30], "integer", 1L, size = 2L, signed = FALSE, endian = "little")
-  if (!bpp %in% c(24L, 32L)) {
-    return(NULL)
-  }
-  top_down <- h < 0L
-  h <- abs(h)
-  per <- bpp %/% 8L
-  stride <- floor((bpp * w + 31L) / 32L) * 4L
-  body <- as.integer(r[(off + 1L):(off + stride * h)])
-  m <- matrix(body, nrow = stride)
-  arr <- array(0L, c(h, w, 3L))
-  # BMP stores each pixel as B, G, R (, A). Map to R, G, B.
-  for (ch in 1:3) {
-    rows <- (seq_len(w) - 1L) * per + (4L - ch)
-    img <- t(m[rows, , drop = FALSE])
-    if (!top_down) {
-      img <- img[h:1, , drop = FALSE]
-    }
-    arr[, , ch] <- img
-  }
-  arr
-}
-
-# Can we open a readable bmp device on this machine? Mirrors `test-ink.R`.
-can_raster_rgb <- function() {
-  f <- tempfile(fileext = ".bmp")
-  on.exit(unlink(f), add = TRUE)
-  ok <- tryCatch({
-    grDevices::bmp(f, width = 2, height = 2, units = "in", res = 50, bg = "white")
-    graphics::par(mai = c(0, 0, 0, 0))
-    graphics::plot.new()
-    graphics::rect(0.2, 0.2, 0.8, 0.8, col = "red", border = NA)
-    grDevices::dev.off()
-    TRUE
-  }, error = function(e) FALSE)
-  if (!isTRUE(ok) || !file.exists(f)) {
-    return(FALSE)
-  }
-  a <- read_bmp_rgb(f)
-  # The red rectangle must read back as red, or the decoder disagrees with the
-  # device and every assertion below is meaningless.
-  !is.null(a) && any(a[, , 1] > 200 & a[, , 2] < 80 & a[, , 3] < 80)
-}
+# The pixels are read back with `read_bmp()`, from helper-bmp.R.
 
 # Draw `fn` directly onto a `w_in x h_in` bmp and read the pixels back.
 raster_direct <- function(fn, w_in, h_in, res = 100) {
@@ -85,7 +32,7 @@ raster_direct <- function(fn, w_in, h_in, res = 100) {
   grDevices::bmp(f, width = w_in, height = h_in, units = "in", res = res, bg = "white")
   fn()
   grDevices::dev.off()
-  read_bmp_rgb(f)
+  read_bmp(f)
 }
 
 # RECORD `fn` on a `rec` device, REPLAY it onto a `tgt` device, read the pixels of
@@ -104,7 +51,7 @@ raster_replay <- function(fn, rec, tgt, res = 100) {
   grDevices::bmp(f2, width = tgt[[1L]], height = tgt[[2L]], units = "in", res = res, bg = "white")
   grDevices::replayPlot(p)
   grDevices::dev.off()
-  read_bmp_rgb(f2)
+  read_bmp(f2)
 }
 
 # Fraction of pixels that differ by more than `thr` on any channel.
@@ -155,7 +102,7 @@ replay_cases <- function() {
 
 test_that("a recorded base plot replays IDENTICALLY onto a device of a different size and aspect", {
   skip_on_cran()
-  skip_if_not(can_raster_rgb(), "no readable bmp device")
+  skip_if_not(can_read_bmp(), "no readable bmp device")
 
   # Both pairs change the size AND the aspect between record and replay: a square
   # recording device to a wide one, and a tall one to a wide one. This is exactly
@@ -191,15 +138,15 @@ test_that("a recorded base plot replays IDENTICALLY onto a device of a different
 # ---------------------------------------------------------------------------
 
 # How far, in pixels, dark text ink protrudes to the RIGHT of the highlighted
-# cell's fill. The highlight fill is `lemonchiffon` = (255, 250, 205), and the
-# rightmost highlighted column is `c` -- so any dark ink to the right of the fill,
-# in the fill's own rows, is a value glyph that has left its cell. This is the
-# reported symptom read straight off the raster, not off `strwidth()`.
+# cell's fill. The pictures below fill the rightmost column, `c`, with pure yellow,
+# a colour no palette uses, so any dark ink to the right of the yellow, in the
+# yellow's own rows, is a value glyph that has left its cell. This is the reported
+# symptom read straight off the raster, not off `strwidth()`.
 fill_right_overrun <- function(img) {
   R <- img[, , 1]
   G <- img[, , 2]
   B <- img[, , 3]
-  fill <- (R > 235) & (G > 230) & (B > 170) & (B < 225)
+  fill <- (R == 255L) & (G == 255L) & (B == 0L)
   dark <- (R < 120) & (G < 120) & (B < 120)
   fw <- which(fill, arr.ind = TRUE)
   if (nrow(fw) == 0L) {
@@ -218,10 +165,10 @@ fill_right_overrun <- function(img) {
 
 test_that("replayed text ink stays inside the highlighted cell -- the reported bug", {
   skip_on_cran()
-  skip_if_not(can_raster_rgb(), "no readable bmp device")
+  skip_if_not(can_read_bmp(), "no readable bmp device")
 
   l <- list(a = 1:4, b = "x", c = c(TRUE, FALSE, NA))
-  fn <- function() paint_list(l, highlight_area = highlight_columns(l, "c"))
+  fn <- function() paint_list(l, highlight_columns = "c", highlight_color = "yellow")
 
   # The reported geometry: record on a 7x7 square, replay onto pkgdown's figure.
   tgt <- c(7.291667, 4.506593)
@@ -231,7 +178,8 @@ test_that("replayed text ink stays inside the highlighted cell -- the reported b
 
   d_over <- fill_right_overrun(direct)
   r_over <- fill_right_overrun(replay)
-  skip_if(is.na(d_over) || is.na(r_over), "no fill captured")
+  expect_false(is.na(d_over))
+  expect_false(is.na(r_over))
 
   # Non-vacuous: the direct draw is correct (the glyph stops a pixel or two inside
   # the fill), so a passing replay is a real result, not an empty raster.
@@ -249,11 +197,11 @@ test_that("an @examples-style record/replay through evaluate() keeps text in its
   # figure device. On the buggy code the `FALSE` glyph ended 48px past its cell.
   skip_on_cran()
   skip_if_not_installed("evaluate")
-  skip_if_not(can_raster_rgb(), "no readable bmp device")
+  skip_if_not(can_read_bmp(), "no readable bmp device")
 
   code <- paste(
     "l <- list(a = 1:4, b = 'x', c = c(TRUE, FALSE, NA))",
-    "paint_list(l, highlight_area = highlight_columns(l, 'c'))",
+    "paint_list(l, highlight_columns = 'c', highlight_color = 'yellow')",
     sep = "\n"
   )
   outs <- evaluate::evaluate(code, envir = environment())
@@ -266,7 +214,7 @@ test_that("an @examples-style record/replay through evaluate() keeps text in its
   grDevices::replayPlot(rp[[1L]])
   grDevices::dev.off()
 
-  over <- fill_right_overrun(read_bmp_rgb(f))
-  skip_if(is.na(over), "no fill captured")
+  over <- fill_right_overrun(read_bmp(f))
+  expect_false(is.na(over))
   expect_lt(over, 6L)
 })

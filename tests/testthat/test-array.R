@@ -269,7 +269,7 @@ test_that("paint_array() draws a matrix, and draws it as paint_matrix() does", {
     # regression itself, spelled out rather than inferred from an identity.
     a <- paint_array(matrix(1:120, 12), graph_title = "T")
     expect_identical(sum(a$cells$kind == "value"), 120L)
-    # `painter_prep()` hands the renderer `NULL` when nothing was elided.
+    # A picture has no note when nothing was elided.
     expect_null(a$note)
     expect_true(is.na(attr(paint_cells(matrix(1:120, 12)), "note")))
 
@@ -538,7 +538,7 @@ test_that("a 2-D array draws NO slice title", {
 
 test_that("rank 1 is refused, and rank 5 is drawn", {
   expect_error(paint_array(array(1:3)), "array")
-  expect_error(paint_cells(array(1:3)), "one- and two-dimensional")
+  expect_error(paint_cells(array(1:3)), "one dimension")
   expect_silent(paint_cells(array(1:32, c(2, 2, 2, 2, 2))))
 })
 
@@ -957,8 +957,7 @@ test_that("highlight_data() masks an array of any rank", {
   expect_false(any(m[2, , , ]))
 
   # Selection BY NAME works -- the names are read off the data. The MASK itself
-  # carries no dimnames, which is exactly the contract `highlight_data.matrix()` has
-  # always had, so it is indexed by position.
+  # carries no dimnames, just as for a matrix, so it is indexed by position.
   byname <- highlight_data(Titanic, rows = "Crew", columns = "Female")
   expect_null(dimnames(byname))
   expect_true(all(byname[4, , , ]))   # Crew
@@ -1077,4 +1076,80 @@ test_that("an empty or oversized array is refused", {
     paint_cells(array(1L, c(100, 100, 100)), show_all = TRUE),
     "100000 cells"
   )
+})
+
+# ---------------------------------------------------------------------------
+# the smallest limits
+# ---------------------------------------------------------------------------
+
+test_that("`max_slices = 1` draws the first slice and counts the others in the note", {
+  a <- array(1:24, dim = c(2, 3, 4))
+  title <- function(cells) cells$sig[cells$kind == "slicelabel"]
+
+  cells <- paint_cells(a, max_slices = 1)
+  expect_equal(title(cells), ", , 1")
+  expect_equal(attr(cells, "note"), "# 3 more slices")
+
+  # Both of the further dimensions of a four-dimensional table.
+  cells <- paint_cells(Titanic, max_slices = 1)
+  expect_equal(title(cells), ", , Child, No")
+  expect_equal(attr(cells, "note"), "# 3 more slices")
+
+  # The same when the slices are wrapped into rows.
+  cells <- paint_cells(a, max_slices = 1, slices_per_row = 2)
+  expect_equal(title(cells), ", , 1")
+  expect_equal(attr(cells, "note"), "# 3 more slices")
+
+  # A single slice has nothing to hide.
+  expect_identical(attr(paint_cells(a[, , 1, drop = FALSE], max_slices = 1), "note"), NA_character_)
+})
+
+test_that("an array with room for no column still draws, with nothing to label above it", {
+  a <- array(1:12, dim = c(2, 3, 2))
+  for (lanes in list("column", "row", "cell", "all")) {
+    cells <- paint_cells(a, max_cols = 1, show_indices = lanes)
+    expect_false(any(c("collabel", "value", "cellindex") %in% cells$kind), info = lanes)
+    expect_equal(attr(cells, "hidden_cols"), 3L, info = lanes)
+  }
+  expect_false("rowlabel" %in% paint_cells(a, max_rows = 1, show_indices = "all")$kind)
+})
+
+test_that("a slice whose name is missing is titled as print() titles it", {
+  x <- array(1:8, c(2, 2, 2), dimnames = list(NULL, NULL, c(NA, "z")))
+  cells <- paint_cells(x)
+  printed <- grep("^, , ", utils::capture.output(print(x)), value = TRUE)
+  expect_identical(cells$sig[cells$kind == "slicelabel"], printed)
+})
+
+test_that("no slice is drawn over another, and an empty column is between two", {
+  for (per_row in list(NULL, 1, 3, 4)) {
+    cells <- paint_cells(array(1:48, c(2, 3, 8)), slices_per_row = per_row, show_all = TRUE)
+    value <- cells[cells$kind == "value", ]
+    expect_equal(nrow(value), 48L)
+    expect_equal(anyDuplicated(value[c("row", "col")]), 0L, info = deparse(per_row))
+
+    border <- cells[cells$kind == "outline", ]
+    for (beside in split(border, border$row)) {
+      beside <- beside[order(beside$col), ]
+      space <- beside$col[-1L] - beside$col_end[-nrow(beside)]
+      expect_equal(space, rep(2, nrow(beside) - 1L), info = deparse(per_row))
+    }
+  }
+})
+
+test_that("the dots stand level with the slices, in the place of those that are left out", {
+  dots <- function(cells) {
+    at <- cells[cells$kind == "ellipsis", c("row", "col")]
+    unname(as.matrix(at[order(at$row, at$col), ]))
+  }
+  # Of ten slices across and four down, the first and the last are drawn. A slice has a
+  # title over three rows and three columns, and what is left out is one row or one column.
+  cells <- paint_cells(array(1:360, c(3, 3, 10, 4)), max_slices = 3)
+  expect_equal(dots(cells), rbind(c(3, 5), c(5, 2), c(5, 8), c(8, 5)))
+  expect_equal(c(attr(cells, "n_row"), attr(cells, "n_col")), c(9, 9))
+
+  # In rows of two, what is left out has the place of a whole slice. Here it is the third.
+  cells <- paint_cells(array(1:90, c(3, 3, 10)), max_slices = 4, slices_per_row = 2)
+  expect_equal(dots(cells), rbind(c(7, 2)))
+  expect_equal(c(attr(cells, "n_row"), attr(cells, "n_col")), c(8, 7))
 })

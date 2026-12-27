@@ -1,193 +1,68 @@
-# The data frame painters. BUG 4: `paint_matrix(df)` and `paint_vector(df)` both
-# stopped, and there was no third painter.
-#
-# There is almost nothing here, and that is the point. A data frame is not a third
-# code path -- it is the same cell builder with a different `fmt_group`:
-# `seq_len(n_col)` instead of `rep(1L, n_col)`, so each column formats itself. The
-# structural difference is expressed as DATA, not as a branch, which is why these
-# painters cannot drift away from the matrix ones.
-#
-# The extra formals are the only genuinely new behaviour: a data frame gets a
-# column-name row and a `<dbl>`/`<chr>` type row (`show_names`, `show_types`),
-# and each of those two lanes is aligned on its own (`name_align`, `type_align`).
-# A label names the whole column, so it is centred over it by default -- it does
-# not inherit the values' alignment, which exists to anchor DIGITS.
-#
-# `max_rows`/`max_cols` default to 10, not 20: a data frame's columns are wide.
-
-## Base data frame ----
-
-# The shared body of both data frame painters. See `matrix_prep()` for the pattern.
-# `graph_title` stays out, so its `substitute(data)` promise is forced only in the
-# painter's own frame.
-#
-# A data frame takes all three shorthands: `highlight_columns` names its columns
-# (by name as well as by number), `highlight_rows` its rows, `highlight_locations`
-# its cells, each built by the SAME `highlight_data()` the mask builders call.
-df_prep <- function(data,
-                    show_indices,
-                    highlight_area,
-                    highlight_color,
-                    graph_subtitle,
-                    sigfig,
-                    subtle_digits,
-                    max_chars,
-                    max_rows,
-                    max_cols,
-                    show_all,
-                    fontsize,
-                    family,
-                    palette,
-                    show_types,
-                    show_names,
-                    show_rownames,
-                    name_align,
-                    type_align,
-                    highlight_rows = NULL,
-                    highlight_columns = NULL,
-                    highlight_locations = NULL) {
-  if (!is.data.frame(data)) {
-    stop("Please double-check the data supplied is of a `data.frame` type.")
-  }
-  show_indices <- check_show_indices(show_indices)
-  subtle_digits <- match.arg(subtle_digits, c("insignificant", "rounded", "none"))
-  # A lane has exactly one alignment, so `match.arg()` fits. It would NOT fit
-  # `show_indices`, which is deliberately a vector.
-  name_align <- match.arg(name_align, c("center", "left", "right"))
-  type_align <- match.arg(type_align, c("center", "left", "right"))
-  # A data frame is a grid, so it takes the grid subtitle: rows, columns, class.
-  # Three painters, one contract -- a default line that two of them drew and the
-  # third did not would be drift of exactly the kind the shared cell table exists
-  # to prevent.
-  graph_subtitle <- resolve_subtitle(graph_subtitle, dims_subtitle(data))
-  highlight_area <- resolve_highlight_area(
-    data, highlight_area,
-    rows = highlight_rows, columns = highlight_columns, locations = highlight_locations
-  )
-
-  prep <- painter_prep(
-    data = data,
-    show_indices = show_indices,
-    highlight_area = highlight_area,
-    highlight_color = highlight_color,
-    sigfig = sigfig,
-    subtle_digits = subtle_digits,
-    max_chars = max_chars,
-    max_rows = max_rows,
-    max_cols = max_cols,
-    show_all = show_all,
-    fontsize = fontsize,
-    family = family,
-    palette = palette,
-    show_names = show_names,
-    show_types = show_types,
-    show_rownames = show_rownames,
-    name_align = name_align,
-    type_align = type_align
-  )
-
-  list(prep = prep, graph_subtitle = graph_subtitle)
-}
-
-#' Visualize Data Inside of a Data Frame
+#' Draw a data frame, with the name and type of each column
 #'
-#' Generate a graph showing the contents of a data frame.
+#' `paint_data_frame()` draws a data frame with base graphics, on the current device.
+#' `gpaint_data_frame()` draws the same picture as a `ggplot` object. `paint_df()` and
+#' `gpaint_df()` are shorter names for the two.
 #'
-#' `paint_data_frame()` draws on the current base graphics device.
-#' `gpaint_data_frame()` returns a `ggplot` object. `paint_df()` and `gpaint_df()`
-#' are aliases.
+#' Each column is formatted on its own, because the columns of a data frame are separate
+#' variables: a very large number in one column does not switch the others to scientific
+#' notation. A matrix is one variable, and is formatted as one block.
 #'
-#' Each column is its own formatting unit, because a data frame's columns are
-#' independent variables: a `1e15` in one column will not flip another column into
-#' scientific notation. (A matrix is the opposite -- one unit for the whole thing,
-#' so that the same value looks identical in every cell.)
+#' A column can have more in a row than one value: it can be a list, or a matrix, as
+#' `aggregate()` makes it. A cell of such a column says what is in it, like `<int [3]>` or
+#' `<dbl [1 x 2]>`.
 #'
-#' @param data            An object that has the class of `data.frame`.
-#' @param show_types      Draw the type-tag row (`<dbl>`, `<chr>`, ...) under the
-#'                        column names. Default: `TRUE`.
-#' @param show_names      Draw the column-name row. Default: `TRUE`.
-#' @param show_rownames   Draw the row names, in a gutter to the left of the frame.
-#'                        `NULL` (the default) draws them when the frame has names
-#'                        of its own: `mtcars` does ("Mazda RX4"), and `iris` does
-#'                        not -- a gutter of `1, 2, 3` is the row's position, not
-#'                        data about it. `TRUE` draws whatever `rownames()` returns;
-#'                        `FALSE` draws nothing.
-#'
-#'   The gutter is what teaches the classic confusion: the car's name is **not** a
-#'   column of `mtcars`, which is why `mtcars$name` is `NULL`. `show_indices = "row"`
-#'   wins the same lane, and draws `[1, ]` instead.
-#' @param name_align      How the column names sit over their column: `"center"`
-#'                        (the default), `"left"` or `"right"`.
-#' @param type_align      How the type tags sit over their column: `"center"`
-#'                        (the default), `"left"` or `"right"`. Independent of
-#'                        `name_align`.
-#'
-#'                        Both control the label lanes *only*. The values keep
-#'                        their own alignment whatever the labels are told to do:
-#'                        a numeric column stays anchored on its decimal point, a
-#'                        character column stays left, a logical column stays
-#'                        right.
+#' @param data A data frame.
+#' @param show_indices Which index labels to draw: `"none"` (the default), `"row"` for
+#'   `[1, ]` beside each row, `"column"` for `[, 1]` above each column, `"cell"` for
+#'   `[1, 1]` inside each cell, or `"all"` for all three. Ask for several at once with a
+#'   vector, such as `c("row", "column")`. Each label is the expression to type after the
+#'   name of the data frame to reach what it labels. Inside a cell, a row with a name of at
+#'   most 8 characters goes by it, as in `["Mazda", 1]`. A column goes by its number,
+#'   because its name is above it.
+#' @param show_types Draw the type of each column, such as `<dbl>` or `<chr>`? Default:
+#'   `TRUE`.
+#' @param show_names Draw the column names? Default: `TRUE`.
+#' @param show_rownames Draw the row names, in a margin on the left? `NULL` (the default)
+#'   draws them when the data frame has names of its own. `mtcars` does (`"Mazda RX4"`),
+#'   `iris` does not. The margin is a reminder that a row name is not a column:
+#'   `mtcars$name` is `NULL`. `show_indices = "row"` takes their place.
+#' @param name_align,type_align Where the column names and the types sit over their
+#'   column: `"center"` (the default), `"left"` or `"right"`. The values keep an alignment
+#'   of their own: numbers line up on the decimal point, text on the left.
+#' @param max_rows,max_cols Most rows and columns to draw before the middle is left out.
+#'   Defaults: `10` and `10`. A note under the picture says how many are hidden.
 #' @inheritParams paint_matrix
-#' @param max_rows,max_cols Elide the middle of the data frame when it has more
-#'                        rows or columns than this. Default: `10`, because a data
-#'                        frame's columns are wide.
 #'
 #' @return
-#' `paint_data_frame()` invisibly returns the resolved cell table. See
-#' [paint_matrix()] for its components.
-#' `gpaint_data_frame()` returns a `ggplot` object.
+#' `paint_data_frame()` returns a description of the picture it drew, invisibly. See
+#' [paint_matrix()] for what is in it. `gpaint_data_frame()` returns a `ggplot` object.
 #'
-#' @section The ggplot object is a shell:
-#' `gpaint_data_frame()` returns a real `ggplot` object -- `+ theme()`, `ggsave()`,
-#' `print()` and knitr chunks all work -- but its panel is drawn *entirely* by a
-#' custom grid grob, held in a single `annotation_custom()` over a meaningless
-#' `0..1` coordinate system. There is no `aes()`, no geom and no scale carrying
-#' any meaning, so:
-#'
-#' * `ggplot_build()` sees an empty layer.
-#' * `+ scale_fill_*()`, `+ scale_x_*()` and friends have no effect on the drawing.
-#'   Use `highlight_area` and `highlight_color` to fill cells.
-#' * `+ geom_point()` would draw onto the `0..1` coordinate system, not onto the
-#'   cells.
-#'
-#' This is not a shortcut around ggplot2. The cell text is fitted to the device at
-#' *draw* time, which no geom can do, because a layer is built long before the
-#' device size is known; and every number is drawn as two spans in two colors,
-#' which `geom_text()` cannot do at all. A custom grob is the only mechanism that
-#' can do either.
+#' @inheritSection paint_matrix Adding to the ggplot2 version
 #'
 #' @family painters
 #' @rdname paint-data-frame
 #' @export
 #' @examples
-#' # Base graphics
+#' flowers <- head(iris, 5)
+#' paint_data_frame(flowers)
 #'
-#' paint_data_frame(head(iris, 5))
+#' # Highlight a column by name
+#' paint_data_frame(flowers, highlight_columns = "Sepal.Width")
 #'
-#' # The type row can be turned off.
-#' paint_data_frame(head(mtcars, 4), show_types = FALSE)
+#' # Label the rows and columns with the expressions that reach them
+#' paint_data_frame(flowers, show_indices = c("row", "column"))
 #'
-#' # The two label lanes align independently. The values do not move.
-#' paint_data_frame(head(iris, 5), name_align = "left", type_align = "right")
-#'
-#' # A frame with row names of its own draws them in a gutter: the car's name is
-#' # not a column of mtcars, which is why `mtcars$name` is NULL. iris has no such
-#' # names, and draws no gutter -- a lane of 1, 2, 3 is a position, not data.
+#' # Row names are drawn when the data frame has its own
 #' paint_data_frame(head(mtcars, 4))
 #'
-#' # Long frames elide their middle and say so.
+#' # A long data frame leaves out its middle, and says so
 #' paint_data_frame(iris)
-#'
-#' # Highlight a column by name.
-#' paint_data_frame(
-#'   head(iris, 5),
-#'   highlight_area = highlight_columns(head(iris, 5), "Sepal.Width")
-#' )
 paint_data_frame <- function(
     data,
     show_indices = "none",
     highlight_area = NULL,
-    highlight_color = "lemonchiffon",
+    highlight_color = NULL,
     graph_title = paste0("Data Object: ", deparse(substitute(data))),
     graph_subtitle = NULL,
     sigfig = 3L,
@@ -207,58 +82,21 @@ paint_data_frame <- function(
     highlight_rows = NULL,
     highlight_columns = NULL,
     highlight_locations = NULL) {
-  force(graph_title)
-
-  p <- df_prep(
-    data = data,
-    show_indices = show_indices,
-    highlight_area = highlight_area,
-    highlight_color = highlight_color,
-    graph_subtitle = graph_subtitle,
-    sigfig = sigfig,
-    subtle_digits = subtle_digits,
-    max_chars = max_chars,
-    max_rows = max_rows,
-    max_cols = max_cols,
-    show_all = show_all,
-    fontsize = fontsize,
-    family = family,
-    palette = palette,
-    show_types = show_types,
-    show_names = show_names,
-    show_rownames = show_rownames,
-    name_align = name_align,
-    type_align = type_align,
-    highlight_rows = highlight_rows,
-    highlight_columns = highlight_columns,
-    highlight_locations = highlight_locations
-  )
-
-  invisible(render_base(
-    p$prep$cells, p$prep$col_w, p$prep$n_row,
-    opts = p$prep$opts,
-    graph_title = graph_title,
-    graph_subtitle = p$graph_subtitle,
-    note = p$prep$note,
-    warn_floor = p$prep$warn_floor
-  ))
+  paint_picture("data.frame", environment())
 }
-
-## ggplot2 data frame ----
 
 #' @rdname paint-data-frame
 #' @export
 #' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
-#' # ggplot2 graphics ----
+#' # The same pictures with ggplot2
+#' gpaint_data_frame(flowers)
 #'
-#' gpaint_data_frame(head(iris, 5))
-#'
-#' gpaint_df(head(mtcars, 4))
+#' gpaint_df(head(mtcars, 4), show_types = FALSE)
 gpaint_data_frame <- function(
     data,
     show_indices = "none",
     highlight_area = NULL,
-    highlight_color = "lemonchiffon",
+    highlight_color = NULL,
     graph_title = paste0("Data Object: ", deparse(substitute(data))),
     graph_subtitle = NULL,
     sigfig = 3L,
@@ -278,42 +116,11 @@ gpaint_data_frame <- function(
     highlight_rows = NULL,
     highlight_columns = NULL,
     highlight_locations = NULL) {
-  force(graph_title)
-  require_ggplot2()
-
-  p <- df_prep(
-    data = data,
-    show_indices = show_indices,
-    highlight_area = highlight_area,
-    highlight_color = highlight_color,
-    graph_subtitle = graph_subtitle,
-    sigfig = sigfig,
-    subtle_digits = subtle_digits,
-    max_chars = max_chars,
-    max_rows = max_rows,
-    max_cols = max_cols,
-    show_all = show_all,
-    fontsize = fontsize,
-    family = family,
-    palette = palette,
-    show_types = show_types,
-    show_names = show_names,
-    show_rownames = show_rownames,
-    name_align = name_align,
-    type_align = type_align,
-    highlight_rows = highlight_rows,
-    highlight_columns = highlight_columns,
-    highlight_locations = highlight_locations
-  )
-
-  gpaint_skin(p$prep, graph_title, p$graph_subtitle)
+  gpaint_picture("data.frame", environment())
 }
 
-## Aliases ----
-#
-# Plain assignment, not a wrapper. A wrapper would evaluate
-# `deparse(substitute(data))` one frame down and every title would silently become
-# "Data Object: data".
+# The aliases are the same functions, not wrappers around them. A wrapper would call the
+# painter with its own argument, and title every picture "Data Object: data".
 
 #' @rdname paint-data-frame
 #' @export
@@ -322,3 +129,71 @@ paint_df <- paint_data_frame
 #' @rdname paint-data-frame
 #' @export
 gpaint_df <- gpaint_data_frame
+
+#' Describe a data frame as a grid
+#'
+#' Each column is a formatting unit of its own. See [paint_cells()] for the parts of a
+#' grid.
+#'
+#' @keywords internal
+#' @noRd
+data_frame_grid <- function(data, highlight_area, show_indices, show_names, show_types,
+                            show_rownames, max_chars, ellipsis) {
+  check_grid_size(data)
+  index <- index_lanes(show_indices)
+  own_names <- if (has_row_names(data)) axis_names(data, "row")
+  if (is.null(show_rownames)) {
+    show_rownames <- !is.null(own_names)
+  }
+  list(
+    depth = rep(nrow(data), ncol(data)),
+    mask = resolve_highlight(highlight_area, dim(data)),
+    units = function(at) {
+      Map(function(j, i) column_values(data[[j]], i), at$cols, at$each)
+    },
+    subscript = grid_subscript,
+    index = index,
+    row_names = if (isTRUE(show_rownames) && !index$row) axis_names(data, "row"),
+    # The column names are in the headings, so inside a cell a column has its number.
+    cell_names = list(row = own_names),
+    headings = if (isTRUE(show_names)) {
+      function(j) truncate_chr(names(data)[j], max_chars, ellipsis)
+    },
+    types = if (isTRUE(show_types)) {
+      function(j) vapply(j, function(k) type_tag(data[[k]]), character(1))
+    },
+    max_rows = 10L, max_cols = 10L,
+    nouns = c("row", "column")
+  )
+}
+
+#' The values of a column in some of the rows
+#'
+#' A column can be a matrix or a data frame. `aggregate()` makes one when its function
+#' returns several values. Each row of it is then drawn like an element of a list, by its
+#' type and size: `x[i]` of a matrix would give its first column, and nothing would tell
+#' that there are others.
+#'
+#' A class can decide otherwise. The times that `survival::Surv()` makes are a matrix
+#' underneath, and `x[i]` gives whole rows of it, which are single values to that class.
+#'
+#' @param x A column of a data frame.
+#' @param i The rows.
+#'
+#' @return What [paint_format()] takes: values of `x`, or a list with a row of `x` in each
+#'   element.
+#'
+#' @keywords internal
+#' @noRd
+column_values <- function(x, i) {
+  x <- strip_asis(x)
+  beside <- dim(x)[-1L]
+  if (length(beside) == 0L || (prod(beside) == 1L && !is.data.frame(x))) {
+    return(x[i])
+  }
+  if (is.object(x) && !is.data.frame(x) && !is.null(dim(x[i]))) {
+    return(x[i])
+  }
+  whole <- rep(list(TRUE), length(beside))
+  lapply(i, function(k) do.call(`[`, c(list(x, k), whole, list(drop = FALSE))))
+}

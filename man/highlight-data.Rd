@@ -2,57 +2,12 @@
 % Please edit documentation in R/highlight.R
 \name{highlight_data}
 \alias{highlight_data}
-\alias{highlight_data.numeric}
-\alias{highlight_data.integer}
-\alias{highlight_data.character}
-\alias{highlight_data.logical}
-\alias{highlight_data.complex}
-\alias{highlight_data.factor}
-\alias{highlight_data.Date}
-\alias{highlight_data.POSIXct}
-\alias{highlight_data.vector}
-\alias{highlight_data.matrix}
-\alias{highlight_data.array}
-\alias{highlight_data.table}
-\alias{highlight_data.list}
-\alias{highlight_data.data.frame}
-\alias{highlight_data.default}
 \alias{highlight_rows}
 \alias{highlight_columns}
 \alias{highlight_locations}
-\title{Highlight data}
+\title{Mark the cells to highlight}
 \usage{
 highlight_data(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{numeric}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{integer}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{character}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{logical}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{complex}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{factor}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{Date}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{POSIXct}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{vector}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{matrix}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{array}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{table}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{list}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{data.frame}(x, rows = NULL, columns = NULL, locations = NULL, ...)
-
-\method{highlight_data}{default}(x, rows = NULL, columns = NULL, locations = NULL, ...)
 
 highlight_rows(x, rows = NULL)
 
@@ -61,116 +16,91 @@ highlight_columns(x, columns = NULL)
 highlight_locations(x, locations = NULL)
 }
 \arguments{
-\item{x}{A vector, factor, matrix, or data frame.}
+\item{x}{The data that will be drawn. Anything that a painter draws can be
+highlighted, and anything else is an error.}
 
-\item{rows}{A vector of valid row locations, given either as integer
-indices, as row names, or as a logical mask.}
+\item{rows, columns}{Rows and columns to mark. Give their numbers, their names, or a
+logical vector. Negative numbers mark all but those.}
 
-\item{columns}{A vector of valid column locations, given either as integer
-indices, as column names, or as a logical mask.}
+\item{locations}{Single cells to mark.
+\itemize{
+\item For a matrix, a data frame or a list, a matrix with two columns: the row and the
+column of each cell. A plain vector counts the cells down the columns, as \code{x[5]}
+does for a matrix.
+\item For an array, a matrix with one column for each dimension.
+\item For a vector, the positions.
+}}
 
-\item{locations}{An m by 2 matrix with points listed in row, column format for
-a 2D object or a vector of integer indices in a 1D format.}
-
-\item{...}{Additional values (not used)}
+\item{...}{Not used.}
 }
 \value{
-A logical matrix or vector with the required rows and/or columns or points set to
-\code{TRUE}. All other values are given as \code{FALSE}. The result always has the same
-shape as \code{x}: a logical vector of \code{length(x)} for 1D structures, and a logical
-matrix of \code{dim(x)} for matrices and data frames.
+A logical object with the shape of \code{x}, which is \code{TRUE} where a cell is marked:
+\itemize{
+\item a vector as long as \code{x}, for a vector;
+\item a matrix, for a matrix or a data frame;
+\item an array, for an array;
+\item a matrix with a column for each element, for a list. It has as many rows as the
+longest element has values.
+}
 }
 \description{
-Build a logical mask that marks the cells to highlight in a subsequent
-\verb{paint_*()} / \verb{gpaint_*()} call.
+These functions build the \code{TRUE}/\code{FALSE} mask that the painters take as
+\code{highlight_area}. \code{highlight_data()} marks rows, columns and single cells in one call.
+The other three each do one of those.
 }
-\section{Supported structures}{
+\details{
+A mask is an ordinary logical object, so these functions are not the only way to make
+one. \code{x > 5} is a mask too, and masks can be combined with \code{&}, \code{|} and \code{!}.
 
-Methods exist for \code{numeric}, \code{integer}, \code{character}, \code{logical}, \code{complex},
-\code{factor}, \code{Date}, \code{POSIXct}, \code{matrix}, \code{array}, \code{table}, \code{data.frame}, and a
-bare \code{list}. Anything else is an error.
+\if{html}{\figure{diagram-mask.svg}{options: width="600" alt="Three pictures from top to bottom, with arrows between them. The first is the matrix m, which holds 8, 1 and 9 above 3, 5 and 4. The second is m > 4, with TRUE where the value is larger than 4 and FALSE where it is not. The third is m again, with the cells filled that hold 8, 9 and 5."}}
 
-A \strong{list}'s mask is positions by elements, because that is how \code{\link[=paint_list]{paint_list()}}
-draws it: \code{columns} select elements (by name, \code{names(x)}, as well as by number)
-and \code{rows} select positions within them. It is as deep as the deepest element.
-An \strong{empty} list is refused, because \code{\link[=paint_list]{paint_list()}} cannot draw one either.
+For one selection there is a shorter way. The painters take it directly, as
+\code{highlight_rows}, \code{highlight_columns} or \code{highlight_locations}.
+}
+\section{What a row and a column are}{
 
-A list carrying a class -- \code{as.POSIXlt(Sys.time())}, an \code{lm}, a \code{t.test()}
-result -- is \strong{not} a list for these purposes and is refused, exactly as
-\code{\link[=paint_list]{paint_list()}} refuses it. \code{is.list()} is TRUE for all of them, which is why the
-question is never asked that way; see the note on \code{is_paint_list()}.
-
-An \strong{array} or a \strong{table} of rank two or more is masked with its own full shape:
-the mask of \code{Titanic} is a 4 x 2 x 2 x 2 logical array, because that is what
-\code{\link[=paint_array]{paint_array()}} draws. \code{rows} and \code{columns} select on the first two axes -- the
-two a \emph{block} is made of -- and mark that row (or column) of \strong{every} slice;
-\code{locations} takes a \strong{full coordinate per point}, one column per dimension, and
-reaches a single cell. Rank one is refused: nothing draws it.
-
-The governing invariant: \strong{if a painter can draw a structure, \code{highlight_data()}
-must be able to mask it} -- and a \emph{wrong} mask is worse than an error, so a
-structure no painter accepts is refused outright rather than reshaped into a mask
-nothing could consume. A 2D \code{table} is drawn by \code{paint_matrix()}, so it is masked
-here; \code{Titanic} is drawn by \code{\link[=paint_array]{paint_array()}}, so it is masked here. An n-D array
-used to \emph{stop} for exactly the same reason it is now \emph{masked} -- the invariant
-never changed, the set of things a painter can draw did, and the two halves moved
-together.
-
-There is deliberately no reliance on a \code{vector} method being \emph{dispatched}:
-\code{inherits(letters, "vector")} is \code{FALSE}, so \code{highlight_data.vector()} is never
-selected by \code{UseMethod()} for an atomic vector. The atomic methods are therefore
-fanned out explicitly, and each one forwards to \code{highlight_data.vector()} by a
-direct call. \code{array} and \code{table} are the same trap one type over: an atomic array
-dispatches on \code{c("array", "integer", "numeric")}, so without an \code{array} method it
-would land on \code{highlight_data.integer()} and be silently flattened, and a \code{table}
-dispatches on \code{"table"} alone, so without a \code{table} method it would land on
-\code{highlight_data.default()} and be refused despite being paintable.
+\itemize{
+\item In a \strong{list}, the columns are the elements, because that is how \code{\link[=paint_list]{paint_list()}} draws
+them. \code{columns} marks whole elements, by number or by name, and \code{rows} marks a
+position in every element.
+\item In an \strong{array}, \code{rows} and \code{columns} mark that row or column of every slice.
+\item In a \strong{vector} there is only one direction, and both mark elements.
+}
 }
 
 \examples{
-## 2D Highlighting for Matrices ----
-# Example data
-x <- matrix(1:12, nrow = 4)
+scores <- matrix(c(12, 48, 31, 95, 60, 77), nrow = 2)
 
-# Highlight points using a row, column pairing
-locations <- rbind(
-  c(1, 3),
-  c(2, 2),
-  c(4, 1)
-)
-highlight_locations(x, locations)
+# Rows, columns, or single cells
+highlight_rows(scores, 1)
+highlight_columns(scores, 2:3)
+highlight_locations(scores, rbind(c(1, 2), c(2, 3)))
 
-# Highlight entries only in the 1st and 3rd rows.
-highlight_rows(x, rows = c(1, 3))
+# Several at once: everything that any of them selects
+highlight_data(scores, rows = 1, columns = 3)
 
-# Highlight entries only in the first two rows:
-highlight_rows(x, rows = 1:2)
+# Give the mask to a painter
+paint_matrix(scores, highlight_area = highlight_data(scores, rows = 1, columns = 3))
 
-# Highlight entries in the last column
-highlight_columns(x, columns = ncol(x))
+# Or skip it, when a selection is all you need
+paint_matrix(scores, highlight_rows = 1)
 
-# Highlight entries in the first column
-highlight_columns(x, columns = 1)
+# A comparison is a mask as well
+paint_matrix(scores, highlight_area = scores > 50)
 
-# Highlight entries in the first column or first row.
-highlight_data(x, rows = 1, columns = 1)
+# Rows and columns can be named
+flowers <- iris[c(1, 51, 101), ]
+highlight_data(flowers, rows = "51", columns = "Species")
 
-## 1D Highlighting for Vectors ----
-vec <- c(3, NA, -1, 2, NaN, Inf, 42)
-highlight_data(vec, locations = c(2, 4, 6))
+# In a vector the positions are enough
+highlight_locations(c(3, NA, -1, 2), c(2, 4))
 
-# Character and logical vectors work the same way.
-highlight_locations(letters[1:5], c(2, 4))
-highlight_data(c(TRUE, FALSE, TRUE))
-
-## 2D Highlighting for Data Frames ----
-# Columns may be named instead of numbered.
-highlight_columns(iris[1:5, ], "Sepal.Width")
-highlight_rows(iris[1:5, ], rows = c(1, 3))
-highlight_locations(iris[1:5, ], rbind(c(1, 1), c(2, 5)))
+# In an array a single cell has one number for each dimension
+cube <- array(1:12, dim = c(2, 3, 2))
+highlight_locations(cube, rbind(c(1, 2, 1), c(2, 3, 2)))
 }
 \seealso{
-The painters that consume a mask, such as \code{\link[=paint_matrix]{paint_matrix()}} and
+The painters that use a mask, such as \code{\link[=paint_matrix]{paint_matrix()}} and
 \code{\link[=paint_data_frame]{paint_data_frame()}}.
 }
 \concept{highlighters}

@@ -1,30 +1,26 @@
-# The colour palette layer.
+# Colours.
 #
-# Colour is the one thing the cell table carries that is not geometry, and it is
-# the one thing a reader might want to restyle without touching a single number.
-# So it is factored out here as a PURE REMAP: `paint_cells()` always emits the
-# classic colour-name tokens ("black", "red", "lemonchiffon", ...), and the remap
-# to a palette's hex values happens once, at `paint_resolve()`, the single choke
-# point both renderers share. Base and grid therefore cannot disagree about a
-# colour any more than they can disagree about a font size.
+# `paint_cells()` writes the colours of the classic look into the cell table, by name:
+# "black" for a value, "red" for an `NA`, "lemonchiffon" for a highlight. A palette puts
+# its own colours in their place. `paint_resolve()` does that for both renderers, so they
+# cannot draw a cell in different colours.
 #
-# `classic` is the original look, and it is byte-identical to it by CONSTRUCTION:
-# it resolves to a NULL palette, `apply_palette()` short-circuits on NULL, and
-# `opts$grey` keeps its default. There is no "classic hex table" that could drift
-# from the tokens the cell builder writes -- the identity is the absence of a
-# remap, not a remap that happens to be the identity.
+# The classic palette is `NULL`, and with it nothing is replaced. There is no list of its
+# colours that could come to differ from the ones in the table.
 
-#' The built-in palettes
+#' The palettes
 #'
-#' Each palette is a named list of ROLES, not of cells: `value` is the ink of a
-#' finite number, `na` the ink of an `NA`, `outline` the heavy block border, and
-#' so on. The remap in [apply_palette()] is what turns a role into the classic
-#' token it replaces, so a palette never has to know that "black" was the token --
-#' it only has to say what a value should look like.
+#' Each has a colour for these roles:
 #'
-#' `header` is the tint of the refined header band; `rule` is carried but unused,
-#' a role a later change will need, and defaulting it here keeps that change from
-#' having to touch every palette definition.
+#' \describe{
+#'   \item{`value`, `na`, `special`}{A value, an `NA`, and an `Inf` or `NaN`.}
+#'   \item{`insig`}{The digits of a number that come after `sigfig`.}
+#'   \item{`label`, `label2`}{The labels around the cells, and the quieter ones: the index
+#'     inside a cell, the type of a column, and the `"..."`.}
+#'   \item{`grid`, `outline`}{The border of a cell, and of the whole block.}
+#'   \item{`bg`, `highlight`, `header`}{Behind a value, a highlighted value, and the
+#'     headings.}
+#' }
 #'
 #' @keywords internal
 #' @noRd
@@ -32,43 +28,30 @@
   mint = list(
     value = "#1A1A1E", na = "#DC2626", special = "#2563EB",
     insig = "#C2C2C9", label = "#6B7178", label2 = "#9BA1A9",
-    grid = "#CBD1D8", outline = "#AEB5BE", rule = "#D3D8DF",
+    grid = "#CBD1D8", outline = "#AEB5BE",
     bg = "#FFFFFF", highlight = "#CFF0E2", header = "#F4F7F8"
   ),
   slate = list(
     value = "#232A31", na = "#C0392B", special = "#2563EB",
     insig = "#B7C0CB", label = "#5B6673", label2 = "#8A94A0",
-    grid = "#E1E6EB", outline = "#AAB4BF", rule = "#CDD5DD",
+    grid = "#E1E6EB", outline = "#AAB4BF",
     bg = "#FFFFFF", highlight = "#E4EFFB", header = "#F1F5F9"
   ),
   warm = list(
     value = "#2B2A28", na = "#B23A2E", special = "#3C6DA6",
     insig = "#C4BCAE", label = "#6E665B", label2 = "#9A9184",
-    grid = "#EBE6DC", outline = "#C3B9A8", rule = "#DED7CA",
+    grid = "#EBE6DC", outline = "#C3B9A8",
     bg = "#FDFCFA", highlight = "#FBE7B6", header = "#F6F2EA"
   )
 )
 
-# The roles every palette must carry. `header` and `rule` are deliberately NOT
-# here: they are for a later change, and a caller's custom list should not be
-# forced to supply a colour for a role nothing yet draws.
-.paintr_palette_roles <- c(
-  "value", "na", "special", "insig",
-  "label", "label2", "grid", "outline", "bg", "highlight"
-)
-
-#' Resolve a `palette` argument to a palette list, or to NULL
+#' Look up the palette that `palette` asks for
 #'
-#' The one place `getOption("paintr.palette")` is read, and the one place a
-#' palette name is validated. Returns either a named list of role -> colour, or
-#' `NULL` -- and `NULL` is the SIGNAL for "classic": [apply_palette()] short
-#' circuits on it and [paint_opts()] leaves its grey alone, so classic stays
-#' byte-identical to the original look with no hex table to drift.
+#' @param palette `NULL` for the one in `getOption("paintr.palette")`, the name of a
+#'   palette, or a list with a colour for every role. `header` may be left out of the
+#'   list, and is then the colour of the `grid`.
 #'
-#' @param palette `NULL` (follow the option), one of `"mint"`/`"slate"`/`"warm"`/
-#'   `"classic"`, or a named list of colours.
-#'
-#' @return A named list of colours, or `NULL` for classic.
+#' @return A list of colours, or `NULL` for the classic look.
 #'
 #' @keywords internal
 #' @noRd
@@ -77,70 +60,48 @@ resolve_palette <- function(palette = NULL) {
     palette <- getOption("paintr.palette", "mint")
   }
   if (is.list(palette)) {
-    missing <- setdiff(.paintr_palette_roles, names(palette))
+    missing <- setdiff(names(.paintr_palette_defs$mint), c(names(palette), "header"))
     if (length(missing) > 0L) {
       stop(
         "A custom `palette` list is missing the colour role",
-        if (length(missing) != 1L) "s" else "", ": ",
-        paste(missing, collapse = ", "), "."
+        if (length(missing) != 1L) "s", ": ", paste(missing, collapse = ", "), ".",
+        call. = FALSE
       )
-    }
-    # `header` tints the refined band; `rule` is for a later change. Default them
-    # so a custom list need not carry a colour for either -- a band falls back to
-    # the grid tint, which is a safe, quiet default.
-    if (is.null(palette$rule)) {
-      palette$rule <- palette$outline
     }
     if (is.null(palette$header)) {
       palette$header <- palette$grid
     }
+    roles <- names(.paintr_palette_defs$mint)
+    unknown <- roles[!vapply(palette[roles], is_color, logical(1))]
+    if (length(unknown) > 0L) {
+      stop(
+        "Every role in a custom `palette` list needs one colour that R knows. ",
+        "These have none: ", paste(unknown, collapse = ", "), ".",
+        call. = FALSE
+      )
+    }
     return(palette)
   }
-  if (length(palette) != 1L || !is.character(palette) || is.na(palette)) {
-    stop(
-      "`palette` must be one of \"mint\", \"slate\", \"warm\", \"classic\", ",
-      "or a named list of colours."
-    )
-  }
   if (identical(palette, "classic")) {
-    # The signal for "no remap". Classic is the absence of a palette.
     return(NULL)
   }
-  if (!palette %in% names(.paintr_palette_defs)) {
+  one <- is.character(palette) && length(palette) == 1L && !is.na(palette)
+  if (!one || !palette %in% names(.paintr_palette_defs)) {
     stop(
-      "`palette` must be one of \"mint\", \"slate\", \"warm\", \"classic\", ",
-      "or a named list of colours; got \"", palette, "\"."
+      "`palette` must be one of \"mint\", \"slate\", \"warm\", \"classic\", or a named ",
+      "list of colours", if (one) paste0("; got \"", palette, "\""), ".",
+      call. = FALSE
     )
   }
   .paintr_palette_defs[[palette]]
 }
 
-#' Remap the classic colour tokens on a cell table to a palette
-#'
-#' Pure: a function of the cell table and the resolved palette, and the identity
-#' when the palette is `NULL` (classic). It reads the ORIGINAL columns to build
-#' every mask before it writes any of them, so no cell is mapped twice and the
-#' order of the rules does not matter.
-#'
-#' The three colour columns and their tokens:
-#'
-#'   * `ink`: `"black"` (a finite value), `"red"` (`NA`), `"blue"` (`Inf`/`NaN`),
-#'     `"grey30"`/`"grey40"` (labels), `"grey50"` (type tags, slice titles, the
-#'     `<list>` token).
-#'   * `border`: `"black"` at `lwd >= 1.5` is the heavy block OUTLINE; `"black"`
-#'     at `lwd < 1.5` is the inner cell GRID; `NA` is no border.
-#'   * `fill`: `"white"` is the cell background; `"lemonchiffon"` the highlight;
-#'     `"headerband"` the refined header tint (styled tables only); `NA` is none.
-#'
-#' `%in%` for the ink comparisons so an `NA` ink -- there is none today, but the
-#' column is nullable -- can never poison a mask; `!is.na` guards `border` and
-#' `fill`, which ARE `NA` on most cells.
+#' Put the colours of a palette into a cell table
 #'
 #' @param cells A cell table.
-#' @param pal A resolved palette list, or `NULL` for classic (the identity).
+#' @param pal From [resolve_palette()]. `NULL` changes nothing.
 #'
-#' @return The cell table, with `ink`/`border`/`fill` remapped when `pal` is
-#'   non-NULL.
+#' @return The cell table.
 #'
 #' @keywords internal
 #' @noRd
@@ -148,40 +109,53 @@ apply_palette <- function(cells, pal) {
   if (is.null(pal)) {
     return(cells)
   }
-
-  # -- ink --------------------------------------------------------------------
-  # Build every mask off the ORIGINAL column, then write once, so a value that
-  # maps to a token another rule matches cannot be mapped a second time.
-  ink <- cells$ink
-  new_ink <- ink
-  new_ink[ink %in% "black"] <- pal$value
-  new_ink[ink %in% "red"] <- pal$na
-  new_ink[ink %in% "blue"] <- pal$special
-  new_ink[ink %in% c("grey30", "grey40")] <- pal$label
-  new_ink[ink %in% "grey50"] <- pal$label2
-  cells$ink <- new_ink
-
-  # -- border -----------------------------------------------------------------
-  # `"black"` is both the heavy outline and the inner grid; `lwd` is what tells
-  # them apart -- the outline is drawn at `outline_lwd` (2), the grid at 1.
-  border <- cells$border
-  lwd <- cells$lwd
-  is_black_border <- !is.na(border) & border == "black"
-  new_border <- border
-  new_border[is_black_border & lwd >= 1.5] <- pal$outline
-  new_border[is_black_border & lwd < 1.5] <- pal$grid
-  cells$border <- new_border
-
-  # -- fill -------------------------------------------------------------------
-  fill <- cells$fill
-  new_fill <- fill
-  new_fill[!is.na(fill) & fill == "white"] <- pal$bg
-  new_fill[!is.na(fill) & fill == "lemonchiffon"] <- pal$highlight
-  # The refined header band. Only a styled palette's cell table carries this token
-  # (`paint_cells(styled = TRUE)` emits it, and classic reaches here with a NULL
-  # `pal` and returns early), so there is nothing to map on a classic picture.
-  new_fill[!is.na(fill) & fill == "headerband"] <- pal$header
-  cells$fill <- new_fill
-
+  # A colour that is not in the list, such as one the caller chose, stays as it is.
+  swap <- function(colour, new) {
+    known <- colour %in% names(new)
+    colour[known] <- unlist(new[colour[known]], use.names = FALSE)
+    colour
+  }
+  cells$ink <- swap(cells$ink, list(
+    black = pal$value, red = pal$na, blue = pal$special,
+    grey30 = pal$label, grey40 = pal$label, grey50 = pal$label2
+  ))
+  cells$fill <- swap(cells$fill, list(
+    white = pal$bg, lemonchiffon = pal$highlight, headerband = pal$header
+  ))
+  # Both borders are black in the table. The heavy one goes around a block.
+  heavy <- cells$lwd >= outline_lwd
+  cells$border[heavy] <- swap(cells$border[heavy], list(black = pal$outline))
+  cells$border[!heavy] <- swap(cells$border[!heavy], list(black = pal$grid))
   cells
+}
+
+#' A colour that the caller chose, in a form that no palette replaces
+#'
+#' [apply_palette()] knows the colours it has to replace by their names, and `"white"` and
+#' `"lemonchiffon"` are two of them. Written in hexadecimal the colour is the same, and
+#' is left alone.
+#'
+#' @param color Anything [grDevices::col2rgb()] accepts, or `NULL`.
+#' @param arg The name of the argument, for the error message.
+#'
+#' @return The colour in hexadecimal. `NA`, no colour, and `NULL` are returned as they are.
+#'   0, the colour behind the plot, becomes `NA`, because nothing is seen of either.
+#'
+#' @keywords internal
+#' @noRd
+chosen_color <- function(color, arg) {
+  if (is.null(color)) {
+    return(NULL)
+  }
+  if (!all(vapply(color, is_color, logical(1)))) {
+    stop(
+      "`", arg, "` must be a colour that R knows, such as \"gold\" or \"#FFD700\".",
+      call. = FALSE
+    )
+  }
+  color[color %in% 0] <- NA
+  rgb <- grDevices::col2rgb(color, alpha = TRUE)
+  out <- grDevices::rgb(t(rgb[1:3, , drop = FALSE]), alpha = rgb[4, ], maxColorValue = 255)
+  out[is.na(color)] <- NA
+  out
 }

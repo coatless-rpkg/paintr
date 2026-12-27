@@ -1,17 +1,10 @@
-# Tier 4: the things that can only be proved by drawing.
+# Drawing with base graphics, checked on an open device.
 #
-# BUG 6 is the headline: `render_base()` must leave the caller's `par()` exactly
-# as it found it.
+# `par()` belongs to the device. Closing the device resets it and destroys the evidence, so
+# everything here is asked while the device is still open. A test that draws, closes the
+# device and then compares `par()` passes whatever the painter did to it.
 #
-# THE SUBTLETY THAT MAKES THIS TEST REAL: `par()` is PER DEVICE. Closing the
-# device resets `par()` and destroys the evidence, so every assertion below is
-# made while the device is still OPEN. A test that draws, calls `dev.off()`, and
-# then compares `par()` passes whether or not the bug is fixed.
-#
-# The other invariants that only a live device can prove are here too: that the
-# bands are reserved in INCHES (so `par("pin")` is the panel, in the unit grid
-# reports), that `xaxs = "i"` was honoured (so one user unit really is one cell),
-# and that two-tone text reaches the device as TWO spans.
+# `test-pages.R` has the tests of several pictures on one page.
 
 local_null_pdf <- function(..., env = parent.frame()) {
   grDevices::pdf(NULL, ...)
@@ -49,9 +42,7 @@ fixtures <- function() {
   )
 }
 
-# ---------------------------------------------------------------------------
-# BUG 6 -- par() restoration
-# ---------------------------------------------------------------------------
+# The caller's settings come back -----------------------------------------------
 
 test_that("render_base() restores par() exactly -- measured on a LIVE device", {
   for (nm in names(fixtures())) {
@@ -74,14 +65,9 @@ test_that("par() survives a user's own non-default settings", {
   # A caller who has already customised their device. We must give back THEIR
   # values, not the defaults.
   #
-  # `col` AND `mex` ARE THE MOST IMPORTANT ENTRIES IN THIS FIXTURE. `par(op)` sets
-  # `mfrow`/`mfcol`, and setting either of those resets `cex` AND `mex` to 1; `op`
-  # also carries `fg`, and setting `fg` resets `col`. So a renderer that re-applies
-  # only `cex` on exit still hands the caller back a black `col` and an `mex` of 1
-  # that they never asked for, and this whole file stays green while it happens. A
-  # fixture that omits them cannot see those bugs. `lwd`, `lty` and `pch` are here
-  # for the same reason: to make the round trip prove itself over more than the
-  # parameters we happen to set.
+  # `cex`, `mex` and `col` matter most here. The usual `par(op)` loses all three: it sets
+  # `mfrow`, which resets `cex` and `mex`, and `fg`, which resets `col`. The others show
+  # that the painter leaves alone what it has no need to change.
   graphics::par(
     mar = c(3, 4, 5, 6), cex = 1.3, ps = 9, bg = "ivory", pty = "s",
     col = "red", lwd = 2, lty = 3, pch = 17, mex = 1.5
@@ -97,86 +83,30 @@ test_that("par() survives a user's own non-default settings", {
   expect_equal(graphics::par("ps"), 9)
   expect_equal(graphics::par("bg"), "ivory")
   expect_equal(graphics::par("pty"), "s")
-  # The one the first fix missed.
   expect_equal(graphics::par("col"), "red")
   expect_equal(graphics::par("lwd"), 2)
   # `par()` normalises the line type to its name, so 3 comes back as "dotted".
   expect_equal(graphics::par("lty"), "dotted")
   expect_equal(graphics::par("pch"), 17)
-  # The one the SECOND fix missed. `mai == mar * csi * mex`, so an `mex` that comes
-  # back wrong drags `mar` (or `mai`) with it.
+  # `mai` is `mar * csi * mex`, so a wrong `mex` makes the margins wrong as well.
   expect_equal(graphics::par("mex"), 1.5)
 })
 
-test_that("par(op) alone does NOT restore col -- the same lossy idiom, second casualty", {
-  # The exact defect the first fix left behind: it patched `cex` and left `col`
-  # leaking. `mfrow`/`mfcol` reset BOTH, so a renderer must re-apply BOTH. This
-  # test asserts the idiom is broken (so nobody "simplifies" render_base() back
-  # to a bare `par(op)`) and that render_base() is not.
-  local_null_pdf()
-  graphics::par(col = "red")
-  op <- graphics::par(no.readonly = TRUE)
-  graphics::par(op) # a bare round trip; nothing at all happens in between
-  expect_equal(graphics::par("col"), "black") # ...and red is gone
-  expect_equal(op$col, "red")
-
-  # render_base()'s second on.exit() restores `col` as well as `cex`.
-  graphics::par(col = "red")
-  before <- graphics::par(no.readonly = TRUE)
-  draw(fixtures()$matrix)
-  expect_equal(graphics::par("col"), "red")
-  expect_equal(graphics::par(no.readonly = TRUE), before)
-})
-
-# ---------------------------------------------------------------------------
-# ...and patching cex + col is STILL not enough: csi is the third casualty
-# ---------------------------------------------------------------------------
-#
-# `csi` -- the height of a margin line, in inches -- is `cex` times a device
-# constant. It couples `mar` (lines) to `mai` (inches), and `oma` to `omi`. It is
-# READ-ONLY, so `par(no.readonly = TRUE)` cannot capture it, and it is LAZY: it is
-# recomputed only when a layout parameter is set, never by `par(cex = )` alone.
-#
-# So `par(op)`'s `mfrow` reset re-derives `mai` from `mar` at `cex = 1`, and a
-# later `par(cex = op$cex)` puts `cex` back WITHOUT refreshing `csi` -- leaving
-# `mai` silently wrong. That is a margin leak into the caller's next plot: bug 6
-# again, just narrower, and it survives the fix that closes `cex` and `col`.
-
-test_that("cex + col is not sufficient either: the canonical idiom still leaks mai", {
-  local_null_pdf()
-  # The ORDER matters, and it is the whole trap: setting `mar` AFTER `cex` is what
-  # makes the caller's `csi` (and so their `mai`) depend on their `cex`. A fixture
-  # that sets `mar` first cannot see this bug -- which is why the one above, which
-  # does exactly that, stayed green while `mai` leaked.
-  graphics::par(col = "red", cex = 1.3)
-  graphics::par(mar = c(3, 4, 5, 6))
-  before <- graphics::par(no.readonly = TRUE)
-
-  # The best-known fix, in full: save, restore, then re-apply cex and col.
-  op <- graphics::par(no.readonly = TRUE)
-  graphics::par(cex = 1) # render_base() must pin this in order to measure text
-  graphics::par(mai = c(0.06, 0.1, 0.29, 0.1))
-  graphics::plot.new()
-  graphics::par(op)
-  graphics::par(cex = op$cex, col = op$col)
-
-  expect_equal(graphics::par("cex"), 1.3) # cex: restored
-  expect_equal(graphics::par("col"), "red") # col: restored
-  # ...and yet the caller's margins are gone anyway.
-  expect_false(isTRUE(all.equal(graphics::par("mai"), before$mai)))
-  expect_false(isTRUE(all.equal(graphics::par(no.readonly = TRUE), before)))
-})
+# `csi`, the height of a margin line in inches, is the hidden part of `mai = mar * csi *
+# mex`. It follows from `cex`, but only when something in the layout changes, and it cannot
+# be set. So the order in which the caller set `cex`, `mex` and `mar` is part of their
+# settings, and the fixtures below set them in different orders.
 
 test_that("render_base() restores mai for a caller whose mar was set after their cex", {
   local_null_pdf()
   graphics::par(col = "red", cex = 1.3)
-  graphics::par(mar = c(3, 4, 5, 6)) # the ordering the test above proves is lossy
+  graphics::par(mar = c(3, 4, 5, 6)) # after `cex`, so that `mai` depends on it
   before <- graphics::par(no.readonly = TRUE)
 
   draw(fixtures()$matrix, graph_title = "t", note = "# 1 more row")
 
   expect_equal(graphics::par(no.readonly = TRUE), before)
-  expect_equal(graphics::par("mai"), before$mai) # the one the cex+col fix misses
+  expect_equal(graphics::par("mai"), before$mai)
   expect_equal(graphics::par("mar"), c(3, 4, 5, 6))
   expect_equal(graphics::par("col"), "red")
   expect_equal(graphics::par("cex"), 1.3)
@@ -190,10 +120,8 @@ test_that("render_base() restores oma/omi, pin/plt and a caller's explicit pin",
   expect_equal(graphics::par(no.readonly = TRUE), before)
   expect_equal(graphics::par("oma"), c(1, 2, 3, 4))
 
-  # `pin`/`plt` is an independent slot: setting `mai` recomputes it, but setting
-  # it does NOT recompute `mai`. A caller who pinned their plot region by hand
-  # must get it back, and restoring `mai` on the way out would otherwise blow it
-  # away.
+  # A region that was set by hand does not follow from the margins, so putting the margins
+  # back is not enough.
   local_null_pdf()
   graphics::par(col = "red", cex = 1.3, pin = c(3, 2))
   before <- graphics::par(no.readonly = TRUE)
@@ -202,51 +130,30 @@ test_that("render_base() restores oma/omi, pin/plt and a caller's explicit pin",
   expect_equal(graphics::par("pin"), c(3, 2))
 })
 
-test_that("a caller half way through an mfrow layout keeps their panel, and their `new`", {
+# What the next plot depends on: everything but the panel that was drawn in.
+settings <- function() {
+  op <- graphics::par(no.readonly = TRUE)
+  op[setdiff(names(op), c("mfg", "fig"))]
+}
+
+test_that("a caller half way through a page gets the next panel, and their settings back", {
   local_null_pdf()
   graphics::par(mfrow = c(2, 2))
-  plot(1:10) # panel 1 is theirs; the panel pointer has moved on
+  plot(1:10) # the first panel is theirs
   graphics::par(col = "red", cex = 1.3)
-  before <- graphics::par(no.readonly = TRUE)
+  before <- settings()
 
   draw(fixtures()$matrix, graph_title = "t")
 
-  # `par(op)` alone rewinds them to panel 1: it sets `mfrow` AFTER `mfg`, and
-  # setting `mfrow` resets the panel pointer.
-  expect_equal(graphics::par(no.readonly = TRUE), before)
-  expect_equal(graphics::par("mfg"), before$mfg)
-  expect_equal(graphics::par("fig"), before$fig)
-  # `par(mfg =)` sets `new = TRUE` as a side effect. A stray `TRUE` makes the
-  # caller's next plot overdraw the current panel instead of starting a fresh one.
+  expect_equal(settings(), before)
+  # The picture is in the second panel, and the next plot starts a third.
+  expect_equal(graphics::par("mfg"), c(1, 2, 2, 2))
   expect_false(graphics::par("new"))
 })
 
-# ---------------------------------------------------------------------------
-# ...and `mex` is the FOURTH casualty, for exactly the same reason
-# ---------------------------------------------------------------------------
-#
-# `mai == mar * csi * mex`. `csi` is the lazy, read-only half of that product;
-# `mex` is the half that IS in `op` and that `par(op)` throws away anyway, because
-# setting `mfrow` clears it to 1 just as it clears `cex` and `col`. Put `csi` back
-# but not `mex` and the margin refresh runs at `mex = 1`, which re-derives `mar`
-# from `mai` off by exactly the caller's `mex`.
-
-test_that("par(op) alone does NOT restore mex -- the same lossy idiom, fourth casualty", {
-  local_null_pdf()
-  graphics::par(mex = 1.5)
-  op <- graphics::par(no.readonly = TRUE)
-  graphics::par(op) # a bare round trip; nothing at all happens in between
-  expect_equal(graphics::par("mex"), 1) # ...and mex is gone
-  expect_equal(op$mex, 1.5)
-  # And it takes `mai` down with it: `mai` is re-derived from `mar` at `mex = 1`.
-  expect_false(isTRUE(all.equal(graphics::par("mai"), op$mai)))
-})
-
 test_that("render_base() restores mex, and does not rescale mar behind the caller's back", {
-  # FINDING 1's exact failure: `par(mex = 2)` and nothing else. Before the fix the
-  # caller got back mar = 10.2 8.2 8.2 4.2 (from 5.1 4.1 4.1 2.1) and mex = 1. The
-  # next plot still LOOKS right, because `mai` is invariant -- but every later
-  # `par(mar =)` and `mtext(line =)` in their session is then at half scale.
+  # With `mex` lost and `mai` kept, `mar` comes back twice as large. The next plot still
+  # looks right, but every later `par(mar = )` and `mtext(line = )` is at half the size.
   local_null_pdf(width = 7, height = 5)
   graphics::par(mex = 2)
   before <- graphics::par(no.readonly = TRUE)
@@ -304,38 +211,27 @@ test_that("mex survives whichever order the caller set it in, with cex and mar",
   }
 })
 
-test_that("restoring mex does not regress mar for a caller mid-way through a 2x2", {
-  # THE TRAP. Restoring `mex` in the LAST step -- alongside `cex` and `col` -- fixes
-  # every `mex` fixture above and quietly breaks this one: setting `mex` refreshes
-  # `csi` at whatever `cex` is current, and by the last step that is the caller's
-  # `cex`, not the `cex` their `csi` was actually computed at. In a 2x2 the two
-  # differ (`mfrow` drops the base `cex` to 0.83), so `csi` lands wrong and drags
-  # `mar` with it. `mex` has to go back BEFORE the margins are re-derived, not
-  # after. Measured, with the naive ordering: mar and csi both leak here.
+test_that("the margins come back on a page of 2 by 2, where R makes the text smaller", {
+  # `par(mfrow = c(2, 2))` sets `cex` to 0.83. When `cex` changes after that, a line of text
+  # has the height that belongs to 0.83 and not to the current `cex`. So `mex`, which makes R
+  # work that height out anew, cannot be put back last.
   for (grid in list(c(2, 2), c(3, 3))) {
     local_null_pdf(width = 10, height = 8)
     graphics::par(mfrow = grid)
-    plot(1:10) # panel 1 is theirs; the panel pointer has moved on
-    # `mar` is trimmed because the default 5.1/4.1 lines, scaled by cex 1.3 and mex
-    # 1.5, are TALLER than a 3x3 panel -- which leaves the CALLER with a negative
-    # par("pin"), a state R itself cannot round trip (a bare `par(op)` errors on it
-    # too). That is a caller-side pathology, not the one under test here.
+    plot(1:10) # the first panel is theirs
     graphics::par(col = "red", cex = 1.3, mex = 1.5, mar = c(2, 2, 2, 2))
-    before <- graphics::par(no.readonly = TRUE)
+    before <- settings()
     csi_before <- graphics::par("csi")
-    expect_true(all(before$pin > 0)) # the fixture is a restorable one
 
     draw(fixtures()$matrix, graph_title = "t")
 
     info <- paste0(grid[[1L]], "x", grid[[2L]])
-    expect_equal(graphics::par(no.readonly = TRUE), before, info = info)
+    expect_equal(settings(), before, info = info)
     expect_equal(graphics::par("csi"), csi_before, info = info)
     expect_equal(graphics::par("mar"), before$mar, info = info)
     expect_equal(graphics::par("mex"), 1.5, info = info)
     expect_equal(graphics::par("cex"), 1.3, info = info)
-    # Still on their own panel, and not primed to overdraw it.
-    expect_equal(graphics::par("mfg"), before$mfg, info = info)
-    expect_false(graphics::par("new"))
+    expect_equal(graphics::par("mfg"), c(1, 2, grid), info = info)
   }
 })
 
@@ -434,12 +330,8 @@ test_that("the note is NOT bisected by the device edge when the caller has set m
 })
 
 test_that("`new` does not leak when the device is too small to draw on", {
-  # The size guard fires BEFORE `plot.new()`, so on a fresh device nothing has been
-  # drawn yet -- and on such a device `par(op)` sets `new = TRUE` through its `mfg`
-  # element (isolated: `par(op["mfg"])` does it, `par(op["mfrow"])` does not), while
-  # `par(new = FALSE)` is silently ignored. The restore therefore cannot take it
-  # back, and the fix is to not do it: on this path the renderer has changed nothing
-  # but `cex` and `mex`, so it puts those two back and leaves `mfrow`/`mfg` alone.
+  # Nothing has been drawn on this device yet. Setting `mfg` there sets `new = TRUE`, and
+  # `par(new = FALSE)` cannot take that back, so `mfg` must not be touched.
   local_null_pdf(width = 3, height = 0.5)
   graphics::par(mar = c(0, 0, 0, 0)) # so the CALLER's own par() is a valid one
   before <- graphics::par(no.readonly = TRUE)
@@ -456,9 +348,7 @@ test_that("`new` does not leak when the device is too small to draw on", {
 })
 
 test_that("a caller mid-mfrow whose device is too small keeps their panel too", {
-  # The other half of the same gate. Here the device is NOT fresh, and the caller is
-  # half way through a layout -- so skipping the `mfrow`/`mfg` restore must not cost
-  # them their panel. It does not, because on this path nothing touched it.
+  # No picture was drawn, so the pointer is still at the panel of the caller's last plot.
   local_null_pdf(width = 3, height = 1)
   graphics::par(mfrow = c(2, 2), mar = c(0, 0, 0, 0))
   plot(1:10)
@@ -474,31 +364,10 @@ test_that("a caller mid-mfrow whose device is too small keeps their panel too", 
   expect_false(graphics::par("new"))
 })
 
-test_that("par(op) alone does NOT restore cex -- the idiom is lossy, and we fix it", {
-  # This is a defect in the save/restore idiom that every graphics package uses,
-  # and it is not in the design document. `op` carries `mfrow`/`mfcol`, setting
-  # either RESETS cex to 1 (see ?par), and they sort after `cex` -- so `par(op)`
-  # restores the caller's cex and then discards it one element later.
-  local_null_pdf()
-  graphics::par(cex = 1.3)
-  op <- graphics::par(no.readonly = TRUE)
-  graphics::par(op) # a bare round trip; nothing at all happens in between
-  expect_equal(graphics::par("cex"), 1) # ...and cex is gone
-  expect_equal(op$cex, 1.3)
-
-  # `render_base()`'s second `on.exit()` is what makes the guarantee real.
-  graphics::par(cex = 1.3)
-  before <- graphics::par(no.readonly = TRUE)
-  draw(fixtures()$matrix)
-  expect_equal(graphics::par("cex"), 1.3)
-  expect_identical(graphics::par(no.readonly = TRUE), before)
-})
-
-test_that("the par() assertion is NOT vacuous: main's code fails it", {
+test_that("comparing par() does notice a painter that leaves its margins behind", {
   local_null_pdf()
   before <- graphics::par(no.readonly = TRUE)
 
-  # `matrix.R:71` on main, verbatim: par() set, never restored.
   unrestored <- function() {
     graphics::par(mar = c(0.1, 0.1, 2, 0.1))
     graphics::plot.new()
@@ -509,7 +378,7 @@ test_that("the par() assertion is NOT vacuous: main's code fails it", {
 
   after <- graphics::par(no.readonly = TRUE)
   expect_false(isTRUE(all.equal(after, before)))
-  # The exact symptom measured on main: the user's next plot inherits this.
+  # The next plot would get these margins.
   expect_equal(graphics::par("mar"), c(0.1, 0.1, 2, 0.1))
 })
 
@@ -529,12 +398,8 @@ test_that("par() is restored even when render_base() errors", {
 })
 
 test_that("a device too small for the CALLER's own margins does not error on restore", {
-  # `op$pin` is the caller's, captured before render_base() touches anything --
-  # and on a device this small, the default R margins alone (5.1 4.1 4.1 2.1
-  # lines) already leave no room: `pin` is negative before the picture is even
-  # drawn. `pin` is derived (from the device size, mai/mar and pty), so
-  # restoring it directly is both unnecessary and, here, an error -- `par(pin =
-  # <negative>)` is not a settable state. `restore_par()` must not attempt it.
+  # R's default margins alone leave no room on a device this small, so the caller's `pin` is
+  # negative before the picture is drawn, and `par()` refuses to set it.
   for (side in c(1.8, 1.0)) {
     local_null_pdf(width = side, height = side)
     before <- graphics::par(no.readonly = TRUE)
@@ -552,32 +417,13 @@ test_that("a device too small for the CALLER's own margins does not error on res
   }
 })
 
-# ---------------------------------------------------------------------------
-# ... and `plt` is the SAME BUG, one slot over
-# ---------------------------------------------------------------------------
-#
-# The `pin` guard above was only half the fix, and the other half shipped. `plt`
-# is derived in exactly the same way -- it is `mai` over `fin` -- so on a device
-# too small for the CALLER's OWN margins the numerator goes negative and the
-# fraction follows it, and `par()` refuses a negative `plt` outright.
-#
-# The devices above happen not to expose it: a 1.8in SQUARE is wide enough for the
-# default left+right margins (1.24in), so its `plt` stays non-negative even though
-# its `pin` does not. Make the device NARROW instead of small, or make the CALLER's
-# margins hostile, and it throws -- from `par(op)` itself, before the explicit
-# restore is even reached.
-#
-# This is what made `paint_size()`'s own recommendation error, but it is entirely
-# independent of `paint_size()`, and these fixtures are written not to mention it.
-
 test_that("a device too NARROW for the caller's margins does not error on restore", {
-  # 0.4in across: the default `mar` alone wants 1.24in of left+right margin, so
-  # `plt` comes back as `2.05 -0.05 0.17 0.86` -- x1 BELOW ZERO.
+  # The default margins want 1.24 inches at the sides, and the device is 0.4 inches wide. One
+  # side of the plot region is then below zero.
   local_null_pdf(width = 0.4, height = 6)
   before <- graphics::par(no.readonly = TRUE)
 
-  # Non-vacuous, twice over: the caller's `plt` really is negative, and `par()`
-  # really does refuse it. A fix that merely avoided drawing small would not pass.
+  # The fixture is what it should be: `par()` refuses this region.
   expect_true(any(before$plt < 0))
   expect_error(graphics::par(plt = before$plt), "plt")
 
@@ -586,10 +432,8 @@ test_that("a device too NARROW for the caller's margins does not error on restor
 })
 
 test_that("a caller with hostile margins does not error on restore", {
-  # Nothing wrong with the DEVICE here -- 7x5in is the ordinary one. It is the
-  # CALLER: at `cex = 1.7` and `mex = 2.2` one margin line is 0.748in, so
-  # `mar = c(9, 8, 7, 6)` asks for 11.97in of vertical margin on a 5in device.
-  # `plt` comes back `0.85 0.36 1.35 -0.05`.
+  # An ordinary device, and margins that are larger than it: 11.97 inches from top to bottom
+  # on a device of 5.
   local_null_pdf(width = 7, height = 5)
   graphics::par(cex = 1.7, mar = c(9, 8, 7, 6), mex = 2.2)
 
@@ -601,9 +445,6 @@ test_that("a caller with hostile margins does not error on restore", {
 
   expect_no_error(suppressWarnings(draw(fixtures()$matrix)))
 
-  # EXACTLY, and that includes the three that `par(op)` is lossy about and the one
-  # it cannot even see. `csi` is read-only, so it is not in `no.readonly` -- and it
-  # is the whole reason `restore_par()` is ordered the way it is.
   expect_equal(graphics::par(no.readonly = TRUE), before)
   expect_equal(graphics::par("csi"), csi_before)
   expect_equal(graphics::par("cex"), 1.7)
@@ -611,54 +452,13 @@ test_that("a caller with hostile margins does not error on restore", {
   expect_equal(graphics::par("mar"), c(9, 8, 7, 6))
 })
 
-test_that("settable_plt() draws the line where par() actually draws it", {
-  # `par(plt = )` rejects a NEGATIVE component, and only a negative one: an
-  # INVERTED region it takes without complaint. That is not a detail -- it is why
-  # the 1.8in square device above has always restored cleanly (its `plt` runs
-  # backwards in y but never goes below zero) while a 0.4in-wide one has always
-  # thrown. Guard on inversion instead and we would stop restoring a `plt` the
-  # device is perfectly happy with.
-  local_null_pdf(width = 7, height = 5)
-
-  expect_true(settable_plt(c(0.1, 0.9, 0.1, 0.9)))
-  expect_true(settable_plt(c(0.4555, 0.7666, 0.5666, 0.5444)))  # inverted in y
-  expect_no_error(graphics::par(plt = c(0.4555, 0.7666, 0.5666, 0.5444)))
-
-  expect_false(settable_plt(c(2.05, -0.05, 0.17, 0.86)))
-  expect_error(graphics::par(plt = c(2.05, -0.05, 0.17, 0.86)), "plt")
-
-  expect_false(settable_plt(c(0.85, 0.36, 1.35, -0.05)))
-  expect_false(settable_plt(c(NA, 0.9, 0.1, 0.9)))
-  expect_false(settable_plt(numeric(0)))
-})
-
-# ---------------------------------------------------------------------------
-# ... and `omd` is the THIRD sibling, restored `pin`'s way
-# ---------------------------------------------------------------------------
-#
-# `omd` is the outer margin region, in NDC -- derived from the device size and
-# `oma`/`omi`, exactly as `pin` is derived from `mai`/`mar` and `pty`. On a
-# device too small for the CALLER's own outer margins it is negative before
-# `render_base()` ever runs, and `par()` refuses a negative `omd` outright, so a
-# plain `par(op)` throws on the restore -- after the picture already drew.
-#
-# Unlike `pin`/`plt`, `omd` is not an independent slot: setting it directly
-# moves `oma`/`omi` to match (verified by hand: `par(omd = )` changes
-# `par("omi")`), so there is no caller state that restoring `oma`/`omi` alone
-# could fail to reproduce, and no "step 4" for it to lose to. That is why it is
-# dropped unconditionally, `pin`'s way, rather than guarded with a
-# `settable_omd()` and an explicit re-set the way `plt` was.
-
 test_that("a device too small for the CALLER's own outer margins does not error on restore", {
-  # The reproduction from the bug report, verbatim: a 0.4 x 6in device with the
-  # caller's own `oma` already too wide for it.
+  # The device is 0.4 inches wide, which is less than the caller's outer margins.
   local_null_pdf(width = 0.4, height = 6)
   graphics::par(oma = c(2, 2, 2, 2), cex = 0.8, mex = 1.3)
   before <- graphics::par(no.readonly = TRUE)
 
-  # Non-vacuous, twice over: the caller's own `omd` really is negative, and
-  # `par()` really does refuse it -- so a fix that merely avoided drawing small
-  # would not pass this by accident.
+  # The fixture is what it should be: `par()` refuses this outer region.
   expect_true(any(before$omd < 0))
   expect_error(graphics::par(omd = before$omd), "omd")
 
@@ -1054,4 +854,20 @@ test_that("the note band is fitted to the width like the title and subtitle", {
   expect_equal(n$side, 1) # drawn below the panel
   expect_lt(n$cex, 8 / n$ps)
   expect_lte(n$w, n$avail + 1e-9)
+})
+
+test_that("a picture does not follow settings that the caller made for other plots", {
+  skip_if_not_installed("svglite")
+  draw_after <- function(...) {
+    file <- withr::local_tempfile(fileext = ".svg")
+    svglite::svglite(file, width = 6, height = 4)
+    graphics::par(...)
+    paint_matrix(matrix(c(1.5, NA, 2000, 4), 2), show_indices = "cell")
+    grDevices::dev.off()
+    readLines(file)
+  }
+  usual <- draw_after(las = 0)
+  expect_identical(draw_after(las = 2), usual)
+  expect_identical(draw_after(srt = 90), usual)
+  expect_identical(draw_after(lty = 2), usual)
 })
