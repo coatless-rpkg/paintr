@@ -1,20 +1,22 @@
 url: https://r-pkg.thecoatlessprofessor.com/paintr/
+
+home:
+  title: Draw R data structures as pictures
+
 template:
   bootstrap: 5
   light-switch: true
   opengraph:
     image:
-      src: man/figures/paintr-logo-light-static.svg
+      src: web-app-manifest-512x512.png
       alt: The paintr hex logo, a matrix whose second row spells paintr with a pink highlight.
 
 reference:
 - title: Painters
   desc: >
-    Draw an R data structure as a picture, one function per structure. Each page
-    documents both backends: a base-graphics painter (`paint_*()`, drawn to the
-    current device) and a ggplot2 painter (`gpaint_*()`, returning a ggplot
-    object). Under every cell the painter writes the expression you would type to
-    reach that value.
+    Draw a data structure as a picture. There is a page for each structure, and it covers
+    two functions. The one that starts with `paint_` draws with base graphics, and the one
+    that starts with `gpaint_` returns a ggplot2 object.
   contents:
   - paint_vector
   - paint_matrix
@@ -22,20 +24,32 @@ reference:
   - paint_list
   - paint_array
 - title: Highlighting
-  desc: Mark specific cells for a painter to fill.
+  desc: Choose the cells that a painter fills with a colour.
   contents:
   - highlight_data
-- title: Sizing
-  desc: >
-    Estimate the device size a structure needs so its text stays above the
-    legibility floor.
+- title: Size
+  desc: Find out how large a device has to be for the text of a picture to be readable.
   contents:
   - paint_size
 
+articles:
+- title: In reading order
+  navbar: ~
+  contents:
+  - paintr
+  - highlighting
+  - base-vs-ggplot2
+
 navbar:
   structure:
-    left: [intro, reference, articles, tutorials, news, blog]
+    left: [intro, reference, articles, news, blog]
   components:
     blog:
       text: Blog posts
       href: https://blog.thecoatlessprofessor.com/projects/paintr/
+
+# Pages that were published under another name. Links to them still arrive.
+redirects:
+  - ["articles/teaching.html", "articles/paintr.html"]
+  - ["reference/draw-matrix.html", "reference/paint-matrix.html"]
+  - ["reference/draw-vector.html", "reference/paint-vector.html"]

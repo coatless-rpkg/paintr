@@ -1,22 +1,24 @@
-/* The hex on the pkgdown home page is the README's <picture> -- animated and
- * theme-aware. There is deliberately no man/figures/logo.svg: it was a byte-for-byte
- * duplicate of paintr-logo-light-static.svg, and its two non-visible jobs are served
- * from the variants instead -- the og:image is set to the light-static cut in
- * _pkgdown.yml, and the favicons are pre-built in pkgdown/favicon/. This rule stays as
- * a guard: should a logo file return, pkgdown would inject an <img class="logo"> ahead
- * of the H1, and one hex is enough.
+/* The hex on the home page comes from the README, where it is animated and follows the
+ * colour scheme. There is no man/figures/logo.svg, because pkgdown would put a second hex
+ * above the first. This rule hides that one if the file ever returns. The two other jobs of a
+ * logo file are done elsewhere: _pkgdown.yml names the picture for link previews, and the
+ * icons are ready made in pkgdown/favicon/.
  */
 .template-home .page-header img.logo {
   display: none;
 }
 
-/* The README's <picture> follows the OS colour scheme. The light switch in the navbar
- * is a manual override, which Bootstrap signals with data-bs-theme — so follow that
- * too, and flipping the switch swaps the sticker for its dark-stock cut.
- *
- * If a browser ignores `content` on a replaced element, the light sticker simply stays,
- * and a cream hex still reads perfectly well on a dark page. It degrades to "fine".
+/* That hex and the diagrams follow the colour scheme of the operating system. The light
+ * switch in the navbar sets data-bs-theme instead, so follow that too. Bootstrap tells the
+ * browser about a dark page, and the first rule does so for a light one. A browser that
+ * ignores `content` on an image keeps its hex, which is easy to see on both pages.
  */
+[data-bs-theme="light"] {
+  color-scheme: light;
+}
+[data-bs-theme="light"] img[src$="paintr-logo-light-animated.svg"] {
+  content: url("reference/figures/paintr-logo-light-animated.svg");
+}
 [data-bs-theme="dark"] img[src$="paintr-logo-light-animated.svg"] {
   content: url("reference/figures/paintr-logo-dark-animated.svg");
 }
@@ -98,16 +100,38 @@
   border-bottom: 2px solid var(--bs-primary);
 }
 
-/* -- Signature 2: plot figures become framed plates. A paintr drawing is an
- *    opaque white sheet, so on the dark field it needs a card to belong; the
- *    frame also separates it from the cream paper in light mode. ----------- */
-main img[src*="figure-html"] {
+/* -- Signature 2: every picture is a plate ----------------------------------
+ *    paintr draws dark ink on a white sheet, so a picture needs a white card, on the cream
+ *    paper and on the dark field. The pictures are on the home page (README-*), in the
+ *    articles (figure-html) and under the examples (.r-plt). The diagrams bring their own
+ *    card. -------------------------------------------------------------------- */
+main img[src*="figures/README-"],
+main img[src*="figure-html"],
+main .r-plt img {
   background-color: #ffffff;
   padding: 0.5rem;
-  border-radius: 12px;
   border: 1px solid var(--bs-border-color);
+  border-radius: 12px;
 }
-[data-bs-theme="dark"] main img[src*="figure-html"] {
-  border-color: #3a3340;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+
+/* pkgdown turns plots into negatives in dark mode, and dims those under the examples. The
+ * colours are what the text talks about, so they stay as they are. */
+[data-bs-theme="dark"] main pre .r-plt.img img,
+[data-bs-theme="dark"] main .cell-output-display img {
+  filter: none;
+  opacity: 1;
+}
+
+/* A picture in an article is as wide as those on the home page, so that its text is about as
+ * large as the text around it. It starts where its caption starts. */
+main figure img {
+  max-width: 600px;
+}
+main figure.quarto-float > div {
+  text-align: start;
+}
+
+/* -- The hex on the home page leaves the text some room --------------------- */
+.template-home .page-header img[align="right"] {
+  margin-left: 1rem;
 }
