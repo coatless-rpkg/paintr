@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="paintr-diagram" role="img" aria-labelledby="paintr-labels-title paintr-labels-desc" width="600" height="502" viewBox="0 0 600 502">
+<title id="paintr-labels-title">Which label gets what</title>
+<desc id="paintr-labels-desc">Three pictures of the same matrix. In each, one label has an outline and the cells that it gets are filled. The label [1, ] beside the first row gets the whole row. The label [, 2] above the second column gets the whole column. The label [2, 3] in the last cell gets the value in it.</desc>
+<style>.paintr-diagram{--page:#fbf8f2;--edge:#e6ddcf;--ink:#2a1622;--soft:#6b5963;--mark:#b01e60}@media (prefers-color-scheme: dark){.paintr-diagram{--page:#201b27;--edge:#3d3548;--ink:#f1e9dd;--soft:#b9aebd;--mark:#f2689f}}.paintr-diagram text{font:17px system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;fill:var(--soft)}.paintr-diagram .head{font-weight:600;fill:var(--ink)}.paintr-diagram .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;font-size:.94em;fill:var(--mark)}.paintr-diagram .picture text,.paintr-diagram .call,.paintr-diagram .caption{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}.paintr-diagram .call{font-size:15px;font-weight:600;fill:var(--mark)}.paintr-diagram .caption{font-size:15px;fill:#5b4652}.paintr-diagram .mark{font-size:16px;fill:#b01e60}.paintr-diagram .line{fill:none;stroke:var(--mark);stroke-width:1.5;stroke-linejoin:round}.paintr-diagram .dot{fill:var(--mark)}</style>
+<rect x="0.5" y="0.5" width="599" height="501" rx="12" style="fill:var(--page);stroke:var(--edge)"/>
+<rect x="20" y="20" width="324" height="462" rx="8" fill="#ffffff" style="stroke:var(--edge)"/>
+<g class="picture">
+<rect x="152.1" y="46" width="46" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="152.1" y="92" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="198.1" y="46" width="46" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="198.1" y="92" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="244.1" y="46" width="46" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="244.1" y="92" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="152.1" y="46" width="138" height="92" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="89.8" y="75.7" style="font-size:19.2px;fill:#6B7178" textLength="57.6" lengthAdjust="spacingAndGlyphs">[1, ]</text>
+<text x="89.8" y="121.7" style="font-size:19.2px;fill:#6B7178" textLength="57.6" lengthAdjust="spacingAndGlyphs">[2, ]</text>
+<text x="167.9" y="77.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">8</text>
+<text x="167.9" y="123.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="213.9" y="77.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="213.9" y="123.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="259.9" y="77.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="259.9" y="123.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="" y="" style="font-size:px;fill:" textLength="" lengthAdjust="spacingAndGlyphs"></text>
+</g>
+<rect class="line" x="87.3" y="57.1" width="62.6" height="23.8" rx="5"/>
+<g class="picture">
+<rect x="64.7" y="216" width="78.2" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="64.7" y="262" width="78.2" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="142.9" y="216" width="78.2" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="142.9" y="262" width="78.2" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="221.1" y="216" width="78.2" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="221.1" y="262" width="78.2" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="64.7" y="216" width="234.6" height="92" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="75" y="199.7" style="font-size:19.2px;fill:#6B7178" textLength="57.6" lengthAdjust="spacingAndGlyphs">[, 1]</text>
+<text x="153.2" y="199.7" style="font-size:19.2px;fill:#6B7178" textLength="57.6" lengthAdjust="spacingAndGlyphs">[, 2]</text>
+<text x="231.4" y="199.7" style="font-size:19.2px;fill:#6B7178" textLength="57.6" lengthAdjust="spacingAndGlyphs">[, 3]</text>
+<text x="96.6" y="247.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">8</text>
+<text x="96.6" y="293.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="174.8" y="247.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="174.8" y="293.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="253" y="247.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="253" y="293.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="" y="" style="font-size:px;fill:" textLength="" lengthAdjust="spacingAndGlyphs"></text>
+</g>
+<rect class="line" x="149.2" y="181.1" width="65.6" height="23.8" rx="5"/>
+<g class="picture">
+<rect x="43.9" y="352" width="92" height="52" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="43.9" y="404" width="92" height="52" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="136" y="352" width="92" height="52" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="136" y="404" width="92" height="52" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="228" y="352" width="92" height="52" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="228" y="404" width="92" height="52" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="43.9" y="352" width="276.1" height="104" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="85.1" y="383.7" style="font-size:16.2px;fill:#1A1A1E" textLength="9.7" lengthAdjust="spacingAndGlyphs">8</text>
+<text x="85.1" y="435.7" style="font-size:16.2px;fill:#1A1A1E" textLength="9.7" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="177.2" y="383.7" style="font-size:16.2px;fill:#1A1A1E" textLength="9.7" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="177.2" y="435.7" style="font-size:16.2px;fill:#1A1A1E" textLength="9.7" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="269.2" y="383.7" style="font-size:16.2px;fill:#1A1A1E" textLength="9.7" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="269.2" y="435.7" style="font-size:16.2px;fill:#1A1A1E" textLength="9.7" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="69.6" y="397.6" style="font-size:11.3px;fill:#9BA1A9" textLength="40.7" lengthAdjust="spacingAndGlyphs">[1, 1]</text>
+<text x="69.6" y="449.6" style="font-size:11.3px;fill:#9BA1A9" textLength="40.7" lengthAdjust="spacingAndGlyphs">[2, 1]</text>
+<text x="161.7" y="397.6" style="font-size:11.3px;fill:#9BA1A9" textLength="40.7" lengthAdjust="spacingAndGlyphs">[1, 2]</text>
+<text x="161.7" y="449.6" style="font-size:11.3px;fill:#9BA1A9" textLength="40.7" lengthAdjust="spacingAndGlyphs">[2, 2]</text>
+<text x="253.7" y="397.6" style="font-size:11.3px;fill:#9BA1A9" textLength="40.7" lengthAdjust="spacingAndGlyphs">[1, 3]</text>
+<text x="253.7" y="449.6" style="font-size:11.3px;fill:#9BA1A9" textLength="40.7" lengthAdjust="spacingAndGlyphs">[2, 3]</text>
+<text x="" y="" style="font-size:px;fill:" textLength="" lengthAdjust="spacingAndGlyphs"></text>
+</g>
+<rect class="line" x="250.7" y="438.6" width="46.7" height="14" rx="5"/>
+<text x="362" y="76" class="head"><tspan class="code">m[1, ]</tspan></text>
+<text x="362" y="99" class="body">gets row 1. The label</text>
+<text x="362" y="122" class="body">is beside the row.</text>
+<text x="362" y="245" class="head"><tspan class="code">m[, 2]</tspan></text>
+<text x="362" y="268" class="body">gets column 2. The label</text>
+<text x="362" y="291" class="body">is above the column.</text>
+<text x="362" y="388" class="head"><tspan class="code">m[2, 3]</tspan></text>
+<text x="362" y="411" class="body">gets one value. The label</text>
+<text x="362" y="434" class="body">is in its cell.</text>
+</svg>

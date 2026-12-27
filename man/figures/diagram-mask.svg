@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="paintr-diagram" role="img" aria-labelledby="paintr-mask-title paintr-mask-desc" width="600" height="464" viewBox="0 0 600 464">
+<title id="paintr-mask-title">A highlight is TRUE or FALSE for every cell</title>
+<desc id="paintr-mask-desc">Three pictures, one above the other, with arrows between them. The first is a matrix m with two rows and three columns. The second is m &gt; 4, which has the same shape and says TRUE or FALSE for every cell. The third is m again, drawn with highlight_area = m &gt; 4. The cells where the second picture says TRUE are filled.</desc>
+<style>.paintr-diagram{--page:#fbf8f2;--edge:#e6ddcf;--ink:#2a1622;--soft:#6b5963;--mark:#b01e60}@media (prefers-color-scheme: dark){.paintr-diagram{--page:#201b27;--edge:#3d3548;--ink:#f1e9dd;--soft:#b9aebd;--mark:#f2689f}}.paintr-diagram text{font:17px system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;fill:var(--soft)}.paintr-diagram .head{font-weight:600;fill:var(--ink)}.paintr-diagram .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;font-size:.94em;fill:var(--mark)}.paintr-diagram .picture text,.paintr-diagram .call,.paintr-diagram .caption{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}.paintr-diagram .call{font-size:15px;font-weight:600;fill:var(--mark)}.paintr-diagram .caption{font-size:15px;fill:#5b4652}.paintr-diagram .mark{font-size:16px;fill:#b01e60}.paintr-diagram .line{fill:none;stroke:var(--mark);stroke-width:1.5;stroke-linejoin:round}.paintr-diagram .dot{fill:var(--mark)}</style>
+<rect x="0.5" y="0.5" width="599" height="463" rx="12" style="fill:var(--page);stroke:var(--edge)"/>
+<rect x="20" y="20" width="324" height="424" rx="8" fill="#ffffff" style="stroke:var(--edge)"/>
+<g class="picture">
+<rect x="113" y="44" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="113" y="90" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="159" y="44" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="159" y="90" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="205" y="44" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="205" y="90" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="113" y="44" width="138" height="92" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="128.8" y="75.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">8</text>
+<text x="128.8" y="121.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="174.8" y="75.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="174.8" y="121.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="220.8" y="75.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="220.8" y="121.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="" y="" style="font-size:px;fill:" textLength="" lengthAdjust="spacingAndGlyphs"></text>
+</g>
+<path class="line" d="M182 147L182 175"/>
+<path class="line" d="M186.3 167.1L182 175L177.7 167.1"/>
+<g class="picture">
+<rect x="40.6" y="186" width="94.3" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="40.6" y="232" width="94.3" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="134.9" y="186" width="94.3" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="134.9" y="232" width="94.3" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="229.2" y="186" width="94.3" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="229.2" y="232" width="94.3" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="40.6" y="186" width="282.9" height="92" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="71.6" y="217.4" style="font-size:24px;fill:#1A1A1E" textLength="57.6" lengthAdjust="spacingAndGlyphs">TRUE</text>
+<text x="57.2" y="263.4" style="font-size:24px;fill:#1A1A1E" textLength="72" lengthAdjust="spacingAndGlyphs">FALSE</text>
+<text x="151.5" y="217.4" style="font-size:24px;fill:#1A1A1E" textLength="72" lengthAdjust="spacingAndGlyphs">FALSE</text>
+<text x="165.9" y="263.4" style="font-size:24px;fill:#1A1A1E" textLength="57.6" lengthAdjust="spacingAndGlyphs">TRUE</text>
+<text x="260.2" y="217.4" style="font-size:24px;fill:#1A1A1E" textLength="57.6" lengthAdjust="spacingAndGlyphs">TRUE</text>
+<text x="245.8" y="263.4" style="font-size:24px;fill:#1A1A1E" textLength="72" lengthAdjust="spacingAndGlyphs">FALSE</text>
+<text x="" y="" style="font-size:px;fill:" textLength="" lengthAdjust="spacingAndGlyphs"></text>
+</g>
+<path class="line" d="M182 289L182 317"/>
+<path class="line" d="M186.3 309.1L182 317L177.7 309.1"/>
+<g class="picture">
+<rect x="113" y="328" width="46" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="113" y="374" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="159" y="328" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="159" y="374" width="46" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="205" y="328" width="46" height="46" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="205" y="374" width="46" height="46" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="113" y="328" width="138" height="92" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="128.8" y="359.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">8</text>
+<text x="128.8" y="405.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="174.8" y="359.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="174.8" y="405.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="220.8" y="359.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="220.8" y="405.4" style="font-size:24px;fill:#1A1A1E" textLength="14.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="" y="" style="font-size:px;fill:" textLength="" lengthAdjust="spacingAndGlyphs"></text>
+</g>
+<text x="362" y="85" class="head"><tspan class="code">m</tspan></text>
+<text x="362" y="108" class="body">Your data.</text>
+<text x="362" y="216" class="head"><tspan class="code">m &gt; 4</tspan></text>
+<text x="362" y="239" class="body">One TRUE or FALSE</text>
+<text x="362" y="262" class="body">for every cell.</text>
+<text x="362" y="358" class="head"><tspan class="code">highlight_area = m &gt; 4</tspan></text>
+<text x="362" y="381" class="body">The cells that say</text>
+<text x="362" y="404" class="body">TRUE are filled.</text>
+</svg>

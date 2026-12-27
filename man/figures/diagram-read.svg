@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="paintr-diagram" role="img" aria-labelledby="paintr-read-title paintr-read-desc" width="600" height="464" viewBox="0 0 600 464">
+<title id="paintr-read-title">How to read a paintr picture</title>
+<desc id="paintr-read-desc">A matrix with two rows and three columns, drawn as a grid of cells, with a note on each part. The label beside a row, such as [1, ], is code that gets the row. The label above a column, such as [, 2], gets the column. The label in a cell, such as [2, 2], gets the value. Filled cells are the ones that were highlighted, here row 1. A missing value is red. Digits after the third one are grey.</desc>
+<style>.paintr-diagram{--page:#fbf8f2;--edge:#e6ddcf;--ink:#2a1622;--soft:#6b5963;--mark:#b01e60}@media (prefers-color-scheme: dark){.paintr-diagram{--page:#201b27;--edge:#3d3548;--ink:#f1e9dd;--soft:#b9aebd;--mark:#f2689f}}.paintr-diagram text{font:17px system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;fill:var(--soft)}.paintr-diagram .head{font-weight:600;fill:var(--ink)}.paintr-diagram .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;font-size:.94em;fill:var(--mark)}.paintr-diagram .picture text,.paintr-diagram .call,.paintr-diagram .caption{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}.paintr-diagram .call{font-size:15px;font-weight:600;fill:var(--mark)}.paintr-diagram .caption{font-size:15px;fill:#5b4652}.paintr-diagram .mark{font-size:16px;fill:#b01e60}.paintr-diagram .line{fill:none;stroke:var(--mark);stroke-width:1.5;stroke-linejoin:round}.paintr-diagram .dot{fill:var(--mark)}</style>
+<rect x="0.5" y="0.5" width="599" height="463" rx="12" style="fill:var(--page);stroke:var(--edge)"/>
+<text class="call" x="300" y="38" text-anchor="middle">paint_matrix(m, show_indices = "all", highlight_rows = 1)</text>
+<rect x="20" y="148" width="560" height="208" rx="8" fill="#ffffff" style="stroke:var(--edge)"/>
+<g class="picture">
+<rect x="152.5" y="218" width="123" height="60" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="152.5" y="278" width="123" height="60" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="275.5" y="218" width="123" height="60" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="275.5" y="278" width="123" height="60" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="398.5" y="218" width="123" height="60" rx="0" fill="#CFF0E2" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="398.5" y="278" width="123" height="60" rx="0" fill="#FFFFFF" stroke="#CBD1D8" stroke-width="0.8"/>
+<rect x="152.5" y="218" width="369" height="120" rx="3" fill="none" stroke="#AEB5BE" stroke-width="1.5"/>
+<text x="191.6" y="193.2" style="font-size:14.9px;fill:#6B7178" textLength="44.7" lengthAdjust="spacingAndGlyphs">[, 1]</text>
+<text x="314.6" y="193.2" style="font-size:14.9px;fill:#6B7178" textLength="44.7" lengthAdjust="spacingAndGlyphs">[, 2]</text>
+<text x="437.6" y="193.2" style="font-size:14.9px;fill:#6B7178" textLength="44.7" lengthAdjust="spacingAndGlyphs">[, 3]</text>
+<text x="101.7" y="253.2" style="font-size:14.9px;fill:#6B7178" textLength="44.7" lengthAdjust="spacingAndGlyphs">[1, ]</text>
+<text x="101.7" y="313.2" style="font-size:14.9px;fill:#6B7178" textLength="44.7" lengthAdjust="spacingAndGlyphs">[2, ]</text>
+<text x="208.4" y="254.5" style="font-size:18.6px;fill:#1A1A1E" textLength="33.5" lengthAdjust="spacingAndGlyphs">8.5</text>
+<text x="197.2" y="314.5" style="font-size:18.6px;fill:#DC2626" textLength="22.4" lengthAdjust="spacingAndGlyphs">NA</text>
+<text x="320.2" y="254.5" style="font-size:18.6px;fill:#1A1A1E" textLength="22.4" lengthAdjust="spacingAndGlyphs">20</text>
+<text x="331.4" y="314.5" style="font-size:18.6px;fill:#1A1A1E" textLength="11.2" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="454.4" y="254.5" style="font-size:18.6px;fill:#1A1A1E" textLength="44.7" lengthAdjust="spacingAndGlyphs">0.25</text>
+<text x="420.9" y="314.5" style="font-size:18.6px;fill:#1A1A1E" textLength="33.5" lengthAdjust="spacingAndGlyphs">123</text>
+<text x="190.5" y="270.6" style="font-size:13px;fill:#9BA1A9" textLength="47" lengthAdjust="spacingAndGlyphs">[1, 1]</text>
+<text x="190.5" y="330.6" style="font-size:13px;fill:#9BA1A9" textLength="47" lengthAdjust="spacingAndGlyphs">[2, 1]</text>
+<text x="313.5" y="270.6" style="font-size:13px;fill:#9BA1A9" textLength="47" lengthAdjust="spacingAndGlyphs">[1, 2]</text>
+<text x="313.5" y="330.6" style="font-size:13px;fill:#9BA1A9" textLength="47" lengthAdjust="spacingAndGlyphs">[2, 2]</text>
+<text x="436.5" y="270.6" style="font-size:13px;fill:#9BA1A9" textLength="47" lengthAdjust="spacingAndGlyphs">[1, 3]</text>
+<text x="436.5" y="330.6" style="font-size:13px;fill:#9BA1A9" textLength="47" lengthAdjust="spacingAndGlyphs">[2, 3]</text>
+<text x="454.4" y="314.5" style="font-size:18.6px;fill:#C2C2C9" textLength="22.4" lengthAdjust="spacingAndGlyphs">5.</text>
+</g>
+<text x="112" y="80" text-anchor="middle" class="head">Row label</text>
+<text x="112" y="103" text-anchor="middle" class="body"><tspan class="code">m[1, ]</tspan> gets</text>
+<text x="112" y="126" text-anchor="middle" class="body">the whole row</text>
+<path class="line" d="M101.5 138L101.5 234"/>
+<circle class="dot" cx="101.5" cy="234" r="3.2"/>
+<text x="300" y="80" text-anchor="middle" class="head">Column label</text>
+<text x="300" y="103" text-anchor="middle" class="body"><tspan class="code">m[, 2]</tspan> gets</text>
+<text x="300" y="126" text-anchor="middle" class="body">the whole column</text>
+<path class="line" d="M337 138L337 174"/>
+<circle class="dot" cx="337" cy="174" r="3.2"/>
+<text x="492" y="80" text-anchor="middle" class="head">Filled cells</text>
+<text x="492" y="103" text-anchor="middle" class="body">are the ones you</text>
+<text x="492" y="126" text-anchor="middle" class="body">highlight</text>
+<path class="line" d="M507.5 138L507.5 248"/>
+<circle class="dot" cx="507.5" cy="248" r="3.2"/>
+<text x="138" y="398" text-anchor="middle" class="head">Red</text>
+<text x="138" y="421" text-anchor="middle" class="body">is <tspan class="code">NA</tspan>, a value</text>
+<text x="138" y="444" text-anchor="middle" class="body">that is missing</text>
+<path class="line" d="M174.5 374L174.5 308L190.2 308"/>
+<circle class="dot" cx="190.2" cy="308" r="3.2"/>
+<text x="320" y="398" text-anchor="middle" class="head">Cell label</text>
+<text x="320" y="421" text-anchor="middle" class="body"><tspan class="code">m[2, 2]</tspan> gets</text>
+<text x="320" y="444" text-anchor="middle" class="body">the value</text>
+<path class="line" d="M337 374L337 336"/>
+<circle class="dot" cx="337" cy="336" r="3.2"/>
+<text x="492" y="398" text-anchor="middle" class="head">Grey digits</text>
+<text x="492" y="421" text-anchor="middle" class="body">come after the</text>
+<text x="492" y="444" text-anchor="middle" class="body">first three</text>
+<path class="line" d="M507.5 374L507.5 308L482.8 308"/>
+<circle class="dot" cx="482.8" cy="308" r="3.2"/>
+</svg>
